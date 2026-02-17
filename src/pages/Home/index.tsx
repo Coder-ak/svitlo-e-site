@@ -23,7 +23,7 @@ export function Home() {
       const response = await fetch(`${import.meta.env.VITE_API_URL}${import.meta.env.VITE_API_PATH}${area ? '?' + area : ''}`);
       const data = await response.json();
 
-      const scheduleImg = await Utils.getScheduleImg();
+      const scheduleImg = null; // await Utils.getScheduleImg();
 
       if (data?.timestamp != null) {
         State.value = { ...State.value, data, scheduleImg, loading: false, error: null };
@@ -96,6 +96,9 @@ export function Home() {
               <TimeTable />
             </SwiperSlide>
           </Swiper>
+          <a href="https://stats.svitloe.coderak.net" class="stats-link">
+            Детальна статистика проекту
+          </a>
         </>
       )}
     </>
