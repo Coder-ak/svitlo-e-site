@@ -94,4 +94,4 @@ Contributions are welcome! Please follow the contributing guidelines.
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+This project is licensed under the ISC License. See the LICENSE file for details.
