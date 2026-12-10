@@ -35,7 +35,7 @@ self.addEventListener('push', (event) => {
         tag: payload.tag,
         data: payload,
         icon: '/assets/android-chrome-192x192.png',
-        badge: '/assets/favicon-32x32.png',
+        badge: '/assets/notification-badge-96x96.png',
         lang: 'uk',
       });
       // let an open page reconcile immediately
