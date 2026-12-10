@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { apiUrl } from '../../api/client';
 import { GROUPS } from '../../api/types';
+import {
+  startAuthentication,
+  startRegistration,
+  type AuthenticationResponseJSON,
+  type PublicKeyCredentialCreationOptionsJSON,
+  type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 import './Admin.less';
 
 const TOKEN_KEY = 'svitlo-admin-token';
@@ -27,43 +34,30 @@ function fromBase64Url(value: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-function toBase64Url(value: ArrayBuffer): string {
-  const bytes = new Uint8Array(value);
-  let raw = '';
-  for (const byte of bytes) raw += String.fromCharCode(byte);
-  return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+function credentialChallenge(credential: AuthenticationResponseJSON): string {
+  const clientData = JSON.parse(new TextDecoder().decode(fromBase64Url(credential.response.clientDataJSON))) as { challenge?: unknown };
+  if (typeof clientData.challenge !== 'string') throw new Error('Passkey не повернув challenge у відповіді браузера.');
+  return clientData.challenge;
 }
 
-function publicKeyOptions(options: Record<string, any>, creation: boolean): PublicKeyCredentialCreationOptions | PublicKeyCredentialRequestOptions {
-  const converted = { ...options, challenge: fromBase64Url(options.challenge) };
-  if (creation && options.user?.id) converted.user = { ...options.user, id: fromBase64Url(options.user.id) };
-  const key = creation ? 'excludeCredentials' : 'allowCredentials';
-  if (Array.isArray(options[key])) converted[key] = options[key].map((item: any) => ({ ...item, id: fromBase64Url(item.id) }));
-  return converted as PublicKeyCredentialCreationOptions | PublicKeyCredentialRequestOptions;
+function canonicalBase64Url(value: string): string {
+  return value.replace(/=+$/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-function serializeCredential(credential: PublicKeyCredential): Record<string, unknown> {
-  const response = credential.response;
-  const serialized: Record<string, unknown> = {
-    id: credential.id,
-    rawId: toBase64Url(credential.rawId),
-    type: credential.type,
-    response: {
-      clientDataJSON: toBase64Url(response.clientDataJSON),
-    },
-    clientExtensionResults: credential.getClientExtensionResults(),
-  };
-  if ('attestationObject' in response) {
-    (serialized.response as Record<string, unknown>).attestationObject = toBase64Url(response.attestationObject);
+function cleanCredentialHints(options: Record<string, any>, key: 'allowCredentials' | 'excludeCredentials'): Record<string, any> {
+  const cleaned = { ...options };
+  if (!Array.isArray(options[key])) {
+    delete cleaned[key];
   } else {
-    const assertion = response as AuthenticatorAssertionResponse;
-    Object.assign(serialized.response as Record<string, unknown>, {
-      authenticatorData: toBase64Url(assertion.authenticatorData),
-      signature: toBase64Url(assertion.signature),
-      userHandle: assertion.userHandle ? toBase64Url(assertion.userHandle) : null,
+    cleaned[key] = options[key].map((item: Record<string, any>) => {
+      const { transports, ...descriptor } = item;
+      return {
+        ...descriptor,
+        ...(Array.isArray(transports) ? { transports: transports.filter((value: unknown) => typeof value === 'string') } : {}),
+      };
     });
   }
-  return serialized;
+  return cleaned;
 }
 
 function decodeError(data: unknown, fallback: string): string {
@@ -147,9 +141,9 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
           '/admin/auth/passkey/register/options',
           jsonBody({ username, password, setupCode })
         );
-        const credential = await navigator.credentials.create({ publicKey: publicKeyOptions(start.options, true) as PublicKeyCredentialCreationOptions });
-        if (!(credential instanceof PublicKeyCredential)) throw new Error('Створення passkey скасовано.');
-        await request('/admin/auth/passkey/register/verify', jsonBody({ flowId: start.flowId, response: serializeCredential(credential) }));
+        const optionsJSON = cleanCredentialHints(start.options, 'excludeCredentials') as PublicKeyCredentialCreationOptionsJSON;
+        const response = await startRegistration({ optionsJSON });
+        await request('/admin/auth/passkey/register/verify', jsonBody({ flowId: start.flowId, response }));
         setMode('login');
         setPassword('');
         setSetupCode('');
@@ -159,14 +153,28 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
           '/admin/auth/login',
           jsonBody({ username, password })
         );
-        const credential = await navigator.credentials.get({ publicKey: publicKeyOptions(start.options, false) as PublicKeyCredentialRequestOptions });
-        if (!(credential instanceof PublicKeyCredential)) throw new Error('Вхід за passkey скасовано.');
-        const result = await request<{ token: string }>(
-          '/admin/auth/passkey/login/verify',
-          jsonBody({ flowId: start.flowId, response: serializeCredential(credential) })
-        );
-        if (!result.token) throw new Error('Сервер не повернув токен доступу.');
-        onLogin(result.token);
+        const optionsJSON = cleanCredentialHints(start.options, 'allowCredentials') as PublicKeyCredentialRequestOptionsJSON;
+        const response = await startAuthentication({ optionsJSON });
+
+        // Confirm that the authenticator signed the fresh challenge returned
+        // by this login flow before sending the assertion to the BE.
+        if (canonicalBase64Url(credentialChallenge(response)) !== canonicalBase64Url(start.options.challenge)) {
+          throw new Error('Браузер повернув інший passkey challenge. Почніть вхід ще раз.');
+        }
+        try {
+          const result = await request<{ token: string }>(
+            '/admin/auth/passkey/login/verify',
+            jsonBody({ flowId: start.flowId, response })
+          );
+          if (!result.token) throw new Error('Сервер не повернув токен доступу.');
+          onLogin(result.token);
+        } catch (verifyError) {
+          const message = verifyError instanceof Error ? verifyError.message : '';
+          if (/challenge/i.test(message) && /(invalid|expired|consumed|used)/i.test(message)) {
+            throw new Error('Сервер відхилив щойно виданий challenge. Спробуйте ще раз; якщо повториться, потрібно перевірити збереження та перевірку challenge на BE.');
+          }
+          throw verifyError;
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не вдалося виконати запит.');
