@@ -120,39 +120,54 @@ function StatRows({ title, value }: { title: string; value: unknown }) {
 }
 
 function Login({ onLogin }: { onLogin: (token: string) => void }) {
-  const [mode, setMode] = useState<'login' | 'setup'>('login');
+  const [stage, setStage] = useState<'login' | 'enroll'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [setupCode, setSetupCode] = useState('');
+  const [enrollmentToken, setEnrollmentToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const run = async (event: Event) => {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
-      if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
-      if (mode === 'setup') {
+      if (stage === 'enroll') {
+        if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
         const start = await request<{ flowId: string; options: Record<string, any> }>(
           '/admin/auth/passkey/register/options',
-          jsonBody({ username, password, setupCode })
+          jsonBody({}),
+          enrollmentToken
         );
         const optionsJSON = cleanCredentialHints(start.options, 'excludeCredentials') as PublicKeyCredentialCreationOptionsJSON;
         const response = await startRegistration({ optionsJSON });
-        await request('/admin/auth/passkey/register/verify', jsonBody({ flowId: start.flowId, response }));
-        setMode('login');
-        setPassword('');
-        setSetupCode('');
-        setNotice('Passkey додано. Тепер увійдіть за допомогою пароля та passkey.');
+        const result = await request<{ token: string }>(
+          '/admin/auth/passkey/register/verify',
+          jsonBody({ flowId: start.flowId, response }),
+          enrollmentToken
+        );
+        if (!result.token) throw new Error('Сервер не повернув токен доступу після створення passkey.');
+        onLogin(result.token);
       } else {
-        const start = await request<{ flowId: string; options: Record<string, any> }>(
+        if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
+        const start = await request<
+          | { enrollmentRequired: true; enrollmentToken: string }
+          | { flowId: string; options: Record<string, any> }
+        >(
           '/admin/auth/login',
           jsonBody({ username, password })
         );
+        if ('enrollmentRequired' in start && start.enrollmentRequired === true) {
+          if (!('enrollmentToken' in start) || typeof start.enrollmentToken !== 'string' || !start.enrollmentToken) {
+            throw new Error('Сервер не повернув токен для обов’язкового налаштування passkey.');
+          }
+          setEnrollmentToken(start.enrollmentToken);
+          setPassword('');
+          setStage('enroll');
+          setError('');
+          return;
+        }
         const optionsJSON = cleanCredentialHints(start.options, 'allowCredentials') as PublicKeyCredentialRequestOptionsJSON;
         const response = await startAuthentication({ optionsJSON });
 
@@ -186,19 +201,21 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
   return (
     <section class="card admin-card admin-auth">
       <h1>Панель адміністратора</h1>
-      <p class="admin-help">Увійдіть за паролем і підтвердьте особу passkey.</p>
-      <div class="sg admin-mode" role="group" aria-label="Режим входу">
-        <button type="button" class={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }}>Вхід</button>
-        <button type="button" class={mode === 'setup' ? 'active' : ''} onClick={() => { setMode('setup'); setError(''); }}>Налаштувати passkey</button>
-      </div>
-      <form onSubmit={run}>
-        <label class="admin-field">Ім’я адміністратора<input autoComplete="username" required value={username} onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)} /></label>
-        <label class="admin-field">Пароль<input type="password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} required value={password} onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)} /></label>
-        {mode === 'setup' && <label class="admin-field">Код налаштування<input type="password" autoComplete="one-time-code" required value={setupCode} onInput={(e) => setSetupCode((e.currentTarget as HTMLInputElement).value)} /></label>}
-        {error && <p class="admin-alert" role="alert">{error}</p>}
-        {notice && <p class="admin-notice" role="status">{notice}</p>}
-        <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : mode === 'login' ? 'Увійти' : 'Зареєструвати passkey'}</button>
-      </form>
+      {stage === 'login' ? <>
+        <p class="admin-help">Увійдіть за допомогою імені адміністратора та пароля.</p>
+        <form onSubmit={run}>
+          <label class="admin-field">Ім’я адміністратора<input autoComplete="username" required value={username} onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)} /></label>
+          <label class="admin-field">Пароль<input type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)} /></label>
+          {error && <p class="admin-alert" role="alert">{error}</p>}
+          <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : 'Увійти'}</button>
+        </form>
+      </> : <>
+        <p class="admin-help">Для першого входу потрібно створити passkey. Після цього відкриється панель адміністратора.</p>
+        <form onSubmit={run}>
+          {error && <p class="admin-alert" role="alert">{error}</p>}
+          <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : 'Створити passkey'}</button>
+        </form>
+      </>}
     </section>
   );
 }
