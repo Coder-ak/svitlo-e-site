@@ -1,0 +1,103 @@
+.h-total {
+  font-size: 22px;
+  font-weight: 700;
+}
+.h-sub {
+  margin-top: 2px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 150px;
+
+  .bar-col {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .bar-val {
+    font-size: 11px;
+    min-height: 13px;
+  }
+
+  .bar {
+    width: 100%;
+    background: var(--bar);
+    border-radius: 4px;
+  }
+}
+
+.timeline {
+  padding: 12px 10px;
+
+  .t-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 1px;
+    font-size: 10px;
+  }
+
+  .t-head {
+    margin-bottom: 4px;
+    font-size: 8px;
+    .t-sum {
+      font-size: 10px;
+    }
+  }
+
+  .t-label {
+    width: 44px;
+    white-space: nowrap;
+  }
+
+  .t-cells {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 1px;
+    text-align: center;
+  }
+
+  .t-cell {
+    aspect-ratio: 1 / 1;
+    box-sizing: border-box;
+    border: 1px solid var(--cell-border);
+    border-radius: var(--radius-cell);
+    &.filled {
+      background: var(--ink);
+      border-color: var(--ink-edge);
+    }
+  }
+
+  .t-sum {
+    width: 18px;
+    text-align: right;
+  }
+
+  .caption {
+    margin-top: 8px;
+  }
+}
+
+.view-toggle {
+  margin: 0 16px 12px;
+}
+
+.list {
+  padding: 4px 16px;
+}
+
+.more {
+  padding: 0 16px 16px;
+  .end {
+    text-align: center;
+    padding: 8px 0;
+  }
+}

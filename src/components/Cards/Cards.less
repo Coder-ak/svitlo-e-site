@@ -1,0 +1,66 @@
+.status-card {
+  margin: 0 16px 12px;
+  border-radius: var(--radius-card);
+  padding: 24px 20px;
+  border: 1px solid var(--so-border);
+  background: var(--so-bg);
+  color: var(--so-text);
+
+  h1 {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1.1;
+    margin: 6px 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .badge {
+    margin-top: 10px;
+    background: var(--surface);
+    color: var(--muted);
+  }
+
+  &.on {
+    background: var(--on-bg);
+    border-color: var(--on-border);
+    color: var(--on-text);
+  }
+
+  &.off {
+    background: var(--off-bg);
+    border-color: var(--off-border);
+    color: var(--off-text);
+  }
+}
+
+.next-card {
+  border-color: var(--warn-border);
+
+  .range {
+    font-size: 22px;
+    font-weight: 700;
+    margin: 10px 0 2px;
+  }
+}
+
+.day-title {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.caption {
+  margin-top: 10px;
+}
+
+.updated {
+  margin-top: 10px;
+  text-align: right;
+}
+
+/* second day inside the same card (main tab: today, then tomorrow) */
+.day-block {
+  margin-top: 16px;
+}

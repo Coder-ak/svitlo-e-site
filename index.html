@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+<html lang="uk">
 
 <head>
-	<title>Світло є, чи нема?!</title>
+	<title>Світло є, чи нема?</title>
 	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 	<meta name="description" content="Чи є світло у Радужному масиві?">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="light dark">
 	<meta property="og:title" content="Світло є, чи нема?!">
 	<meta property="og:description" content="Статистика відключень світла по Райдужному масиву">
 	<meta property="og:image" content="https://svitloe.coderak.net/assets/safari-pinned-tab.svg">
@@ -18,7 +19,41 @@
 	<link rel="shortcut icon" href="/favicon.ico">
 	<meta name="msapplication-TileColor" content="#da532c">
 	<meta name="msapplication-config" content="/browserconfig.xml">
-	<meta name="theme-color" content="#f7fafd">
+	<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7fafd">
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1522">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-title" content="Світло є?">
+	<meta name="apple-mobile-web-app-status-bar-style" content="default">
+	<style>
+		/* first paint in the right colour, before any CSS or script has loaded (no black flash on resume) */
+		html { background: #f7fafd; }
+		@media (prefers-color-scheme: dark) { html { background: #0e1522; } }
+		html[data-theme='light'] { background: #f7fafd; }
+		html[data-theme='dark'] { background: #0e1522; }
+	</style>
+	<script>
+		(function () {
+			var KEY = 'svitlo-theme', BG = { light: '#f7fafd', dark: '#0e1522' };
+			function stored() { try { var v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'system'; } catch (e) { return 'system'; } }
+			function apply(t) {
+				var r = document.documentElement;
+				if (t === 'system') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+				var metas = document.querySelectorAll('meta[name="theme-color"]');
+				for (var i = 0; i < metas.length; i++) {
+					var m = metas[i];
+					if (!m.hasAttribute('data-media')) m.setAttribute('data-media', m.getAttribute('media') || '');
+					if (t === 'system') { m.setAttribute('media', m.getAttribute('data-media')); m.setAttribute('content', /dark/.test(m.getAttribute('data-media')) ? BG.dark : BG.light); }
+					else { m.removeAttribute('media'); m.setAttribute('content', BG[t]); }
+				}
+			}
+			window.svitloTheme = {
+				get: stored,
+				set: function (t) { try { if (t === 'system') localStorage.removeItem(KEY); else localStorage.setItem(KEY, t); } catch (e) {} apply(t); }
+			};
+			apply(stored());
+		})();
+	</script>
 	<link rel="preload" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap" as="style"
 		onload="this.onload=null;this.rel='stylesheet'">
 </head>

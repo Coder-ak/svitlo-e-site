@@ -1,0 +1,77 @@
+.hcell {
+  display: flex;
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border: 1px solid var(--cell-border);
+  border-radius: var(--radius-cell);
+  background: var(--surface);
+  overflow: hidden;
+
+  .half {
+    flex: 1;
+    &.out { background: var(--ink); }
+    &.added { background: var(--diff-added); }
+    &.removed { background: var(--diff-removed); }
+  }
+
+  /* filled cells keep the same visual size: border matches the fill */
+  &.solid.out { border-color: var(--ink-edge); }
+  &.solid.added { border-color: var(--added-edge); }
+  &.solid.removed { border-color: color-mix(in srgb, var(--diff-removed-line) 45%, transparent); }
+
+  &.current {
+    outline: 2px solid var(--current-hour);
+    outline-offset: 1px;
+    overflow: visible;
+    z-index: 1;
+  }
+}
+
+.day-strip {
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 1px;
+    padding: 2px;
+    // the 2px padding leaves room for the current-hour outline; pull it out so the cells
+    // line up with the card's text edges and with the label percentages
+    margin: 0 -2px;
+  }
+
+  .labels {
+    position: relative;
+    height: 14px;
+    line-height: 14px;
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 600;
+
+    span {
+      position: absolute;
+      top: 0;
+      text-align: center;
+      white-space: nowrap;
+    }
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+
+  .sw {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 6px;
+    vertical-align: -2px;
+    border-radius: var(--radius-cell);
+    &.added { background: var(--diff-added); }
+    &.removed { background: var(--diff-removed); box-shadow: inset 0 0 0 1px var(--diff-removed-line); }
+    &.out { background: var(--ink); }
+  }
+}

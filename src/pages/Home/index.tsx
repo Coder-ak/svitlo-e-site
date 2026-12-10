@@ -1,106 +1,90 @@
 import { useEffect } from 'preact/hooks';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { Pagination } from 'swiper/modules';
-
-import { ErrorMessage } from '../../components/ErrorMessage/ErrorMessage';
-import { LightTimer } from '../../components/LightTimer/LightTimer';
-import { TimeTable } from '../../components/ChartTable/TimeTable';
-import { NextState } from '../../components/NextState/NextState';
-import { StatTable } from '../../components/StatTable/StatTable';
-import { Loading } from '../../components/Loading/Loading';
-import { Status } from '../../components/Status/Status';
-import { State } from '../../state/svtilo-app-state';
-import { Utils } from '../../utils/utils';
-
-import './style.less';
+import { state, refresh, scope } from '../../api/store';
+import { isScopeReady } from '../../api/types';
+import { ChooseGroup } from '../../components/Shell/ChooseGroup';
+import { addDays, expectedState, dayRanges, diffGroupDay, hasChanges, kyivTime } from '../../api/schedule';
+import { groupSchedule, hasActual, nextOutage, updatedLabel } from '../../api/derive';
+import { useNow } from '../../hooks/useNow';
+import { StatusCard } from '../../components/Cards/StatusCard';
+import { NextOutageCard } from '../../components/Cards/NextOutageCard';
+import { DayStrip } from '../../components/DayStrip/DayStrip';
+import { Legend } from '../../components/DayStrip/Legend';
+import { InstallHint } from '../../components/Install/InstallHint';
+import { ErrorCard } from '../../components/Shell/ErrorCard';
+import { PageLoading } from '../../components/Shell/LoadingCover';
+import { formatDateUk } from '../../utils/format';
 
 export function Home() {
-  const fetchData = Utils.debounce_leading(async () => {
-    State.value = { ...State.value, loading: true, error: null };
-    const area = Utils.getAreaFromQuery();
-
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}${import.meta.env.VITE_API_PATH}${area ? '?' + area : ''}`);
-      const data = await response.json();
-
-      const scheduleImg = null; // await Utils.getScheduleImg();
-
-      if (data?.timestamp != null) {
-        State.value = { ...State.value, data, scheduleImg, loading: false, error: null };
-      } else {
-        throw new Error('Error fetching data');
-      }
-    } catch (error) {
-      console.error('Error fetching data:', error);
-      State.value = { ...State.value, loading: false, error: 'Виникла помилка. Спробуйте оновити сторінку.' };
-    }
-  });
+  const now = useNow();
+  const s = state.value;
+  const snap = s.snapshot;
 
   useEffect(() => {
-    fetchData();
-
-    const handleFocus = () => {
-      fetchData();
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        fetchData();
-      }
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
+    document.title = 'Світло є, чи нема?';
   }, []);
 
-  const { data, scheduleImg, loading, error } = State.value;
-  const chartSlideId = scheduleImg ? 2 : 1;
-  const initialSlide = location.hash === '#chart' ? chartSlideId : 0;
+  if (!isScopeReady(scope.value)) return <ChooseGroup />;
+  if (!snap) {
+    if (s.error === 'offline') {
+      return (
+        <ErrorCard
+          title="Немає з’єднання з інтернетом"
+          text="Дані з’являться, щойно з’єднання відновиться."
+          onRetry={() => refresh('manual')}
+        />
+      );
+    }
+    if (s.error === 'failed') {
+      return (
+        <ErrorCard
+          title="Не вдалося завантажити дані"
+          text="Перевірте з’єднання з інтернетом і спробуйте ще раз."
+          onRetry={() => refresh('manual')}
+        />
+      );
+    }
+    return <PageLoading />;
+  }
+
+  const group = groupSchedule(snap);
+  const exp = expectedState(group, now);
+  const next = nextOutage(group, now, exp, hasActual(snap) ? snap.actual!.light : null);
+  const t = kyivTime(now);
+  const ranges = dayRanges(group, t.date);
+  const prev = snap.schedule.previous?.groups ?? null;
+  const updated = updatedLabel(snap.schedule.changedAt, now);
+  const diff = prev ? diffGroupDay(snap.schedule.current?.groups, prev, snap.scope.group, t.date) : null;
+
+  // tomorrow is shown only once it has been published
+  const tomorrow = addDays(t.date, 1);
+  const tomorrowRanges = dayRanges(group, tomorrow);
+  const tomorrowDiff = prev ? diffGroupDay(snap.schedule.current?.groups, prev, snap.scope.group, tomorrow) : null;
 
   return (
     <>
-      {loading && <Loading />}
-      {error && <ErrorMessage message={error} />}
-      {!error && data?.timestamp != null && (
-        <>
-          <section>
-            <Status />
-          </section>
-          <section>
-            <NextState />
-          </section>
-          <section>
-            <LightTimer />
-          </section>
-          <Swiper
-            initialSlide={initialSlide}
-            slidesPerView={'auto'}
-            pagination={{ clickable: true }}
-            modules={[Pagination]}
-            className="stats-swiper"
-          >
-            {scheduleImg && (
-              <SwiperSlide>
-                <img className="schedule-img" src={`assets/schedule.jpeg?${Math.random()}`} alt="Графік вимкненнь" />
-              </SwiperSlide>
-            )}
-            <SwiperSlide>
-              <StatTable />
-            </SwiperSlide>
-            <SwiperSlide>
-              <TimeTable />
-            </SwiperSlide>
-          </Swiper>
-          <a href="https://stats.svitloe.coderak.net" class="stats-link">
-            Детальна статистика проекту
-          </a>
-        </>
-      )}
+      <StatusCard snapshot={snap} now={now} />
+      <NextOutageCard next={next} now={now} group={snap.scope.group} />
+      <section class="card">
+        <div class="day-title">{`Сьогодні, ${formatDateUk(t.date)}`}</div>
+        {ranges === null ? (
+          <div class="m">Графік на сьогодні ще не опубліковано</div>
+        ) : (
+          <>
+            <DayStrip ranges={ranges} diff={diff} currentHour={Math.floor(t.minutes / 60)} ariaLabel="Графік відключень на сьогодні" />
+            {diff && hasChanges(diff) && <Legend />}
+          </>
+        )}
+        {/* tomorrow is shown in the same card once it has been published */}
+        {tomorrowRanges !== null && (
+          <div class="day-block">
+            <div class="day-title">{`Завтра, ${formatDateUk(tomorrow)}`}</div>
+            <DayStrip ranges={tomorrowRanges} diff={tomorrowDiff} currentHour={null} ariaLabel="Графік відключень на завтра" />
+            {tomorrowDiff && hasChanges(tomorrowDiff) && !(diff && hasChanges(diff)) && <Legend />}
+          </div>
+        )}
+        {updated && <div class="sm updated">{updated}</div>}
+      </section>
+      <InstallHint />
     </>
   );
 }

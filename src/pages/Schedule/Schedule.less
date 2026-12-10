@@ -1,0 +1,144 @@
+.day-section {
+  .day-title-lg {
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .intervals {
+    margin-top: 8px;
+    .badges {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .added-badge {
+      background: var(--diff-added);
+      color: #fff;
+    }
+  }
+
+  .unpublished {
+    margin-top: 8px;
+  }
+}
+
+.grid {
+  --name-w: 24px;
+  --sum-w: 12px;
+  --gap: 4px;
+  /* everything in a row that is not an hour cell: name + total + 2 gaps + 23 gaps between cells */
+  --fixed-w: calc(var(--name-w) + var(--sum-w) + 2 * var(--gap) + 23px);
+  margin-top: 12px;
+
+  .grid-head {
+    display: flex;
+    gap: var(--gap);
+    margin: 0 0 4px calc(var(--name-w) + var(--gap));
+    font-size: 8px;
+    color: var(--muted);
+    text-align: center;
+
+    &.bottom {
+      margin: 4px 0 0 calc(var(--name-w) + var(--gap));
+    }
+  }
+
+  .grid-hours {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 1px;
+  }
+
+  .grid-hours .now {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .gsum {
+    width: var(--sum-w);
+    flex: none;
+    text-align: center;
+    font-size: 8px;
+    color: var(--muted);
+  }
+
+  .grid-body {
+    position: relative;
+  }
+
+  /* current hour: one outline around the whole column across all 12 groups. */
+  .now-column {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--name-w) + var(--gap) + var(--h) * ((100% - var(--fixed-w)) / 24 + 1px));
+    width: calc((100% - var(--fixed-w)) / 24);
+    outline: 2px solid var(--current-hour);
+    outline-offset: 1px;
+    border-radius: var(--radius-cell);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .grid-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    margin-bottom: 1px;
+  }
+
+  .gname {
+    width: var(--name-w);
+    font-size: 12px;
+    &.mine {
+      font-weight: 700;
+      color: var(--accent);
+    }
+  }
+
+  .hours-cells {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: repeat(24, 1fr);
+    gap: 1px;
+    position: relative;
+    z-index: 0;
+  }
+
+  /* current group: a neutral band behind the cells and the total (not the label). Empty cells go
+     transparent so the band shows through; their borders and filled halves are unchanged. */
+  .grid-row.mine {
+    .hcell {
+      background: transparent;
+    }
+
+    .hours-cells::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      bottom: 0;
+      left: -3px;
+      // run on under the total column and a little past it
+      right: calc(-1 * (var(--gap) + var(--sum-w) + 3px));
+      border-radius: var(--radius-cell);
+      background: color-mix(in srgb, var(--text) 16%, transparent);
+    }
+
+    .gsum {
+      color: var(--text);
+    }
+  }
+}
+
+.legend-wrap {
+  margin: 0 16px 12px;
+  .note {
+    margin-top: 6px;
+  }
+}
+
+.day-section .updated {
+  margin-top: 8px;
+}

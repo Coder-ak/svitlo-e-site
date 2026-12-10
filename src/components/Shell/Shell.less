@@ -1,0 +1,188 @@
+#app {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* App header: always fixed at the top of the viewport */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--bg);
+  padding: max(24px, env(safe-area-inset-top)) 20px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 700;
+
+  .brand {
+    position: relative;
+    width: 204px;
+    height: 42px;
+  }
+
+  .wordmark {
+    position: absolute;
+    left: 0;
+    top: 2.86px;
+    width: 203.7px;
+    height: 30.3px;
+    background: var(--ink);
+    mask: url('/assets/svitlo-logo.svg') center / 100% 100% no-repeat;
+    -webkit-mask: url('/assets/svitlo-logo.svg') center / 100% 100% no-repeat;
+  }
+
+  .lamp {
+    position: absolute;
+    right: 100%;
+    margin-right: 11.8px;
+    top: 1.26px;
+    width: 30.1px;
+    height: 30.1px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+}
+
+.lamp {
+  display: inline-block;
+  background: var(--ink);
+  mask: url('/assets/lamp_on.svg') center / contain no-repeat;
+  -webkit-mask: url('/assets/lamp_on.svg') center / contain no-repeat;
+
+  &.off {
+    mask-image: url('/assets/lamp_off.svg');
+    -webkit-mask-image: url('/assets/lamp_off.svg');
+  }
+}
+
+.app-main {
+  flex: 1;
+  padding-top: 4px;
+  transition: opacity 0.2s;
+
+  /* showing the last known data while fresh data is on its way */
+  &.dim {
+    opacity: 0.55;
+  }
+}
+
+/* tab bar: fixed to the bottom */
+.tab-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  margin-top: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+
+  a {
+    /* equal widths: with `auto` the long "Налаштування" label took more room than the others */
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 4px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+
+    span:last-child {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &.active {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+
+  .tab-lamp {
+    width: 24px;
+    height: 24px;
+    background: currentColor;
+  }
+}
+
+.error-card {
+  text-align: center;
+  padding: 28px 20px;
+
+  svg {
+    display: block;
+    margin: 0 auto;
+  }
+
+  h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 12px 0 6px;
+  }
+
+  .btn-primary {
+    margin-top: 16px;
+  }
+}
+
+.loading-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cover);
+}
+
+.page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+}
+
+.spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* pull-to-refresh indicator (pulltorefreshjs) in the app's colours */
+.ptr--ptr {
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: inset 0 -1px 0 var(--border);
+}

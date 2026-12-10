@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
         prerender: {
           enabled: true,
           renderTarget: '#app',
-          additionalPrerenderRoutes: ['/404'],
+          additionalPrerenderRoutes: ['/404', '/notifications'],
           previewMiddlewareEnabled: true,
           previewMiddlewareFallback: '/404',
         },
@@ -24,15 +24,16 @@ export default defineConfig(({ mode }) => {
           math: 'always',
           relativeUrls: true,
           javascriptEnabled: true,
-          additionalData: `@import "./src/variables.less";`,
         },
       },
     },
     ...(development && {
       server: {
-        allowedHosts: [env.VITE_ALLOWED_HOST],
+        allowedHosts: env.VITE_ALLOWED_HOSTS
+                ? env.VITE_ALLOWED_HOSTS.split(',').map((host) => host.trim())
+                : [],
         proxy: {
-          [env.VITE_API_PATH]: {
+          [env.VITE_WEB_API_PATH]: {
             target: env.VITE_PROXY_URL,
             changeOrigin: true,
             configure: (proxy, _options) => {
