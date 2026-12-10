@@ -1,0 +1,334 @@
+import { useEffect, useState } from 'preact/hooks';
+import { apiUrl } from '../../api/client';
+import { GROUPS } from '../../api/types';
+import './Admin.less';
+
+const TOKEN_KEY = 'svitlo-admin-token';
+
+type Target = { kind: 'all' } | { kind: 'scope'; area: 'raduzhnyi'; part: string } | { kind: 'scope'; area: 'raduzhnyi'; group: string };
+type Message = { title: string; body: string };
+type AdminStats = Record<string, unknown>;
+type MessageStatus = {
+  status?: string;
+  accepted?: number;
+  failed?: number;
+  expired?: number;
+  pending?: number;
+  total?: number;
+  recipientCount?: number;
+  messageId?: string;
+};
+
+function fromBase64Url(value: string): ArrayBuffer {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function toBase64Url(value: ArrayBuffer): string {
+  const bytes = new Uint8Array(value);
+  let raw = '';
+  for (const byte of bytes) raw += String.fromCharCode(byte);
+  return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function publicKeyOptions(options: Record<string, any>, creation: boolean): PublicKeyCredentialCreationOptions | PublicKeyCredentialRequestOptions {
+  const converted = { ...options, challenge: fromBase64Url(options.challenge) };
+  if (creation && options.user?.id) converted.user = { ...options.user, id: fromBase64Url(options.user.id) };
+  const key = creation ? 'excludeCredentials' : 'allowCredentials';
+  if (Array.isArray(options[key])) converted[key] = options[key].map((item: any) => ({ ...item, id: fromBase64Url(item.id) }));
+  return converted as PublicKeyCredentialCreationOptions | PublicKeyCredentialRequestOptions;
+}
+
+function serializeCredential(credential: PublicKeyCredential): Record<string, unknown> {
+  const response = credential.response;
+  const serialized: Record<string, unknown> = {
+    id: credential.id,
+    rawId: toBase64Url(credential.rawId),
+    type: credential.type,
+    response: {
+      clientDataJSON: toBase64Url(response.clientDataJSON),
+    },
+    clientExtensionResults: credential.getClientExtensionResults(),
+  };
+  if ('attestationObject' in response) {
+    (serialized.response as Record<string, unknown>).attestationObject = toBase64Url(response.attestationObject);
+  } else {
+    const assertion = response as AuthenticatorAssertionResponse;
+    Object.assign(serialized.response as Record<string, unknown>, {
+      authenticatorData: toBase64Url(assertion.authenticatorData),
+      signature: toBase64Url(assertion.signature),
+      userHandle: assertion.userHandle ? toBase64Url(assertion.userHandle) : null,
+    });
+  }
+  return serialized;
+}
+
+function decodeError(data: unknown, fallback: string): string {
+  return typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string'
+    ? data.error
+    : fallback;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const response = await fetch(apiUrl(path), { ...init, headers, signal: AbortSignal.timeout(15_000) });
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) throw new Error(decodeError(data, `Помилка сервера (${response.status})`));
+  return data as T;
+}
+
+function jsonBody(value: unknown): RequestInit {
+  return { method: 'POST', body: JSON.stringify(value) };
+}
+
+function readToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function rows(value: unknown): [string, string][] {
+  if (Array.isArray(value)) {
+    return value.map((entry, index) => {
+      if (typeof entry === 'object' && entry !== null) {
+        const row = entry as Record<string, unknown>;
+        return [String(row.name ?? row.key ?? row.value ?? index), String(row.count ?? row.total ?? row.value ?? '—')];
+      }
+      return [String(index + 1), String(entry)];
+    });
+  }
+  if (typeof value === 'object' && value !== null) return Object.entries(value as Record<string, unknown>).map(([key, count]) => [key, String(count)]);
+  return [];
+}
+
+function StatRows({ title, value }: { title: string; value: unknown }) {
+  const entries = rows(value);
+  if (!entries.length) return null;
+  return (
+    <section class="card admin-card">
+      <h2>{title}</h2>
+      <div class="admin-stat-list">
+        {entries.map(([key, count]) => (
+          <div class="admin-stat-row" key={key}>
+            <span>{key}</span><b>{count}</b>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Login({ onLogin }: { onLogin: (token: string) => void }) {
+  const [mode, setMode] = useState<'login' | 'setup'>('login');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [setupCode, setSetupCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const run = async (event: Event) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
+      if (mode === 'setup') {
+        const start = await request<{ flowId: string; options: Record<string, any> }>(
+          '/admin/auth/passkey/register/options',
+          jsonBody({ username, password, setupCode })
+        );
+        const credential = await navigator.credentials.create({ publicKey: publicKeyOptions(start.options, true) as PublicKeyCredentialCreationOptions });
+        if (!(credential instanceof PublicKeyCredential)) throw new Error('Створення passkey скасовано.');
+        await request('/admin/auth/passkey/register/verify', jsonBody({ flowId: start.flowId, response: serializeCredential(credential) }));
+        setMode('login');
+        setPassword('');
+        setSetupCode('');
+        setNotice('Passkey додано. Тепер увійдіть за допомогою пароля та passkey.');
+      } else {
+        const start = await request<{ flowId: string; options: Record<string, any> }>(
+          '/admin/auth/login',
+          jsonBody({ username, password })
+        );
+        const credential = await navigator.credentials.get({ publicKey: publicKeyOptions(start.options, false) as PublicKeyCredentialRequestOptions });
+        if (!(credential instanceof PublicKeyCredential)) throw new Error('Вхід за passkey скасовано.');
+        const result = await request<{ token: string }>(
+          '/admin/auth/passkey/login/verify',
+          jsonBody({ flowId: start.flowId, response: serializeCredential(credential) })
+        );
+        if (!result.token) throw new Error('Сервер не повернув токен доступу.');
+        onLogin(result.token);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не вдалося виконати запит.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section class="card admin-card admin-auth">
+      <h1>Панель адміністратора</h1>
+      <p class="admin-help">Увійдіть за паролем і підтвердьте особу passkey.</p>
+      <div class="sg admin-mode" role="group" aria-label="Режим входу">
+        <button type="button" class={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }}>Вхід</button>
+        <button type="button" class={mode === 'setup' ? 'active' : ''} onClick={() => { setMode('setup'); setError(''); }}>Налаштувати passkey</button>
+      </div>
+      <form onSubmit={run}>
+        <label class="admin-field">Ім’я адміністратора<input autoComplete="username" required value={username} onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)} /></label>
+        <label class="admin-field">Пароль<input type="password" autoComplete={mode === 'setup' ? 'new-password' : 'current-password'} required value={password} onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)} /></label>
+        {mode === 'setup' && <label class="admin-field">Код налаштування<input type="password" autoComplete="one-time-code" required value={setupCode} onInput={(e) => setSetupCode((e.currentTarget as HTMLInputElement).value)} /></label>}
+        {error && <p class="admin-alert" role="alert">{error}</p>}
+        {notice && <p class="admin-notice" role="status">{notice}</p>}
+        <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : mode === 'login' ? 'Увійти' : 'Зареєструвати passkey'}</button>
+      </form>
+    </section>
+  );
+}
+
+export function Admin() {
+  const [token, setToken] = useState(readToken);
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [statsBusy, setStatsBusy] = useState(false);
+  const [statsError, setStatsError] = useState('');
+  const [targetKind, setTargetKind] = useState<'all' | 'part' | 'group'>('all');
+  const [part, setPart] = useState('0');
+  const [group, setGroup] = useState('3.1');
+  const [title, setTitle] = useState('Світло є, чи нема?');
+  const [body, setBody] = useState('');
+  const [previewCount, setPreviewCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [messageError, setMessageError] = useState('');
+  const [messageStatus, setMessageStatus] = useState<MessageStatus | null>(null);
+  const [messageId, setMessageId] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState('');
+
+  const saveToken = (next: string) => {
+    try { sessionStorage.setItem(TOKEN_KEY, next); } catch { /* session storage may be disabled */ }
+    setToken(next);
+  };
+  const logout = () => {
+    try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    setToken(''); setStats(null); setMessageStatus(null); setMessageId('');
+  };
+  const loadStats = async () => {
+    if (!token) return;
+    setStatsBusy(true); setStatsError('');
+    try {
+      setStats(await request<AdminStats>('/admin/subscriptions/stats', {}, token));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Не вдалося завантажити статистику.';
+      setStatsError(message);
+      if (/401|403|unauthor/i.test(message)) logout();
+    } finally { setStatsBusy(false); }
+  };
+
+  useEffect(() => { document.title = 'Адміністрування · Світло є, чи нема?'; }, []);
+  useEffect(() => { if (token) void loadStats(); }, [token]);
+  useEffect(() => {
+    if (!token || !messageId || !messageStatus || !['queued', 'pending', 'sending', 'processing'].includes(String(messageStatus.status).toLowerCase())) return;
+    let active = true;
+    const poll = window.setInterval(() => {
+      void request<MessageStatus>(`/admin/messages/${encodeURIComponent(messageId)}`, {}, token)
+        .then((status) => { if (active) setMessageStatus(status); })
+        .catch((e) => { if (active) setMessageError(e instanceof Error ? e.message : 'Не вдалося оновити стан надсилання.'); });
+    }, 3000);
+    return () => { active = false; window.clearInterval(poll); };
+  }, [token, messageId, messageStatus?.status]);
+
+  const target = (): Target => targetKind === 'all'
+    ? { kind: 'all' }
+    : targetKind === 'part'
+      ? { kind: 'scope', area: 'raduzhnyi', part }
+      : { kind: 'scope', area: 'raduzhnyi', group };
+
+  const payloadTooLarge = new TextEncoder().encode(JSON.stringify({ title, body })).byteLength > 4096;
+  const preview = async () => {
+    setBusy(true); setMessageError(''); setPreviewCount(null); setMessageStatus(null); setMessageId('');
+    try {
+      const result = await request<{ recipientCount: number }>('/admin/messages/preview', jsonBody({ target: target(), message: { title, body } }), token);
+      setPreviewCount(result.recipientCount);
+    } catch (e) { setMessageError(e instanceof Error ? e.message : 'Не вдалося підготувати попередній перегляд.'); }
+    finally { setBusy(false); }
+  };
+  const send = async () => {
+    if (previewCount === null || previewCount === 0 || busy) return;
+    if (!window.confirm(`Надіслати повідомлення ${previewCount} підписникам?`)) return;
+    setBusy(true); setMessageError('');
+    try {
+      const key = idempotencyKey || crypto.randomUUID();
+      if (!idempotencyKey) setIdempotencyKey(key);
+      const result = await request<{ messageId: string; status: string; recipientCount: number }>(
+        '/admin/messages',
+        { method: 'POST', headers: { 'Idempotency-Key': key }, body: JSON.stringify({ target: target(), message: { title, body } }) },
+        token
+      );
+      setMessageId(result.messageId);
+      setMessageStatus({ ...result, total: result.recipientCount });
+      setPreviewCount(null);
+      setIdempotencyKey('');
+    } catch (e) { setMessageError(e instanceof Error ? e.message : 'Не вдалося надіслати повідомлення.'); }
+    finally { setBusy(false); }
+  };
+
+  if (!token) return <main class="admin-page"><Login onLogin={saveToken} /></main>;
+
+  const active = typeof stats?.active === 'object' && stats.active !== null ? stats.active as Record<string, unknown> : null;
+  const activeTotal = Number(stats?.totalActive ?? stats?.activeTotal ?? active?.total ?? stats?.active ?? stats?.total ?? 0);
+  const byArea = stats?.byArea ?? stats?.areaCounts ?? active?.byArea ?? stats?.area ?? stats?.areas;
+  const byPart = stats?.byPart ?? stats?.partCounts ?? active?.byPart ?? stats?.part ?? stats?.parts;
+  const byGroup = stats?.byGroup ?? stats?.groupCounts ?? active?.byGroup ?? stats?.group ?? stats?.groups;
+  const prefs = stats?.preferences ?? stats?.preferenceCounts ?? stats?.byPreference;
+  const leads = stats?.reminderLeadMinutes ?? stats?.byReminderLeadMinutes;
+  const quiet = stats?.quietHours ?? stats?.byQuietHours;
+
+  return (
+    <main class="admin-page">
+      <section class="admin-heading">
+        <div><h1>Панель адміністратора</h1><p class="admin-help">Підписки та push-повідомлення</p></div>
+        <button type="button" class="admin-text-button" onClick={logout}>Вийти</button>
+      </section>
+      <section class="card admin-card admin-total">
+        <div><h2>Активні підписки</h2><p class="admin-help">Стан на {String(stats?.generatedAt ?? 'останнє оновлення')}</p></div>
+        <strong>{statsBusy ? '…' : activeTotal}</strong>
+      </section>
+      {statsError && <section class="card admin-alert" role="alert">{statsError}<button type="button" onClick={() => void loadStats()}>Спробувати ще</button></section>}
+      <div class="admin-actions"><button type="button" class="btn-secondary" disabled={statsBusy} onClick={() => void loadStats()}>{statsBusy ? 'Оновлюється…' : 'Оновити статистику'}</button></div>
+      <StatRows title="За районом" value={byArea} />
+      <StatRows title="За частиною" value={byPart} />
+      <StatRows title="За групою" value={byGroup} />
+      <StatRows title="Параметри сповіщень" value={prefs} />
+      <StatRows title="Нагадування, хвилин до відключення" value={leads} />
+      <StatRows title="Тихі години" value={quiet} />
+
+      <section class="card admin-card admin-composer">
+        <h2>Нове повідомлення</h2>
+        <label class="admin-field">Кому
+          <select value={targetKind} onChange={(e) => { setTargetKind((e.currentTarget as HTMLSelectElement).value as typeof targetKind); setPreviewCount(null); setIdempotencyKey(''); }}>
+            <option value="all">Усім підписникам</option><option value="part">Частина району</option><option value="group">Група графіка</option>
+          </select>
+        </label>
+        {targetKind === 'part' && <label class="admin-field">Частина<select value={part} onChange={(e) => { setPart((e.currentTarget as HTMLSelectElement).value); setPreviewCount(null); setIdempotencyKey(''); }}><option value="0">Райдужний 0</option><option value="1">Райдужний 1</option></select></label>}
+        {targetKind === 'group' && <label class="admin-field">Група графіка<select value={group} onChange={(e) => { setGroup((e.currentTarget as HTMLSelectElement).value); setPreviewCount(null); setIdempotencyKey(''); }}>{GROUPS.map((value) => <option value={value} key={value}>{value}</option>)}</select></label>}
+        <label class="admin-field">Заголовок<input maxLength={120} value={title} onInput={(e) => { setTitle((e.currentTarget as HTMLInputElement).value); setPreviewCount(null); setIdempotencyKey(''); }} /></label>
+        <label class="admin-field">Текст повідомлення<textarea rows={4} value={body} onInput={(e) => { setBody((e.currentTarget as HTMLTextAreaElement).value); setPreviewCount(null); setIdempotencyKey(''); }} /></label>
+        <p class="admin-help">Заголовок і текст разом мають вкладатися у 4 КБ UTF-8. Push може бути прийнятий сервісом, але не показаний або не прочитаний.</p>
+        {payloadTooLarge && <p class="admin-alert" role="alert">Повідомлення перевищує ліміт 4 КБ.</p>}
+        {messageError && <p class="admin-alert" role="alert">{messageError}</p>}
+        <button type="button" class="btn-secondary" disabled={busy || !title.trim() || !body.trim() || payloadTooLarge} onClick={() => void preview()}>{busy && previewCount === null ? 'Перевіряється…' : 'Порахувати отримувачів'}</button>
+        {previewCount !== null && <div class="admin-preview" role="status"><b>Буде надіслано: {previewCount}</b><p>{title}</p><p>{body}</p><button type="button" class="btn-primary" disabled={busy || previewCount === 0} onClick={() => void send()}>{busy ? 'Надсилається…' : 'Підтвердити надсилання'}</button></div>}
+        {messageStatus && <div class="admin-result" role="status"><b>Стан: {messageStatus.status ?? 'queued'}</b><div>Отримувачів: {messageStatus.total ?? messageStatus.recipientCount ?? '—'}</div><div>Прийнято сервісом: {messageStatus.accepted ?? '—'}</div><div>Помилки: {messageStatus.failed ?? '—'}</div><div>Недійсні підписки: {messageStatus.expired ?? '—'}</div><div>У черзі: {messageStatus.pending ?? '—'}</div></div>}
+      </section>
+      <p class="admin-footer">Доступні статистика та негайне надсилання. Перегляд окремих пристроїв і заплановані повідомлення наразі не підтримуються API.</p>
+    </main>
+  );
+}

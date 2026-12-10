@@ -22,6 +22,7 @@ import { Schedule } from './pages/Schedule/index';
 import { History } from './pages/History/index';
 import { Settings } from './pages/Settings/index';
 import { Notifications } from './pages/Notifications/index';
+import { Admin } from './pages/Admin/index';
 import { NotFound } from './pages/_404';
 import './style.less';
 import './components/Shell/Shell.less';
@@ -66,7 +67,7 @@ export function App() {
 
   const s = state.value;
   const lightOn = s.snapshot?.actual ? s.snapshot.actual.light : true;
-  const subtitle = areaTitle(scope.value);
+  const subtitle = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin') ? 'Адміністрування' : areaTitle(scope.value);
 
   return (
     <LocationProvider>
@@ -79,6 +80,7 @@ export function App() {
             <Route path="/history" component={History} />
             <Route path="/settings" component={Settings} />
             <Route path="/notifications" component={Notifications} />
+            <Route path="/admin" component={Admin} />
             <Route default component={NotFound} />
           </Router>
         </main>
