@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Світло є, чи нема?",
-  "short_name": "Світло є, чи нема?",
+  "short_name": "Світло є?",
   "lang": "uk",
   "start_url": "/?source=pwa",
   "scope": "/",
