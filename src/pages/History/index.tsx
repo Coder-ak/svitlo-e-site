@@ -20,6 +20,8 @@ import { showToast } from '../../components/Toast/toast';
 import { ErrorCard } from '../../components/Shell/ErrorCard';
 import { LoadingCover } from '../../components/Shell/LoadingCover';
 import { formatDateUk, hoursLabel, shortDuration } from '../../utils/format';
+import { clearNotifications, getNotifications } from '../../api/notification-history';
+import type { NotificationRecord } from '../../api/notification-history';
 import './History.less';
 
 const PAGE = 5;
@@ -32,7 +34,7 @@ function dayLabel(date: string, today: string): string {
   return formatDateUk(date);
 }
 
-export function History() {
+function OutageHistory() {
   const now = useNow();
   const snap = state.value.snapshot;
   const live = snap?.capabilities.actualState ?? isLivePart(scope.value.part);
@@ -194,5 +196,107 @@ export function History() {
       </div>
       {loading && <LoadingCover />}
     </>
+  );
+}
+
+function NotificationHistory() {
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  const load = () => {
+    void getNotifications().then((items) => {
+      setNotifications(items);
+      setLoaded(true);
+    });
+  };
+
+  useEffect(() => {
+    load();
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'push') load();
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
+
+  const clear = async () => {
+    await clearNotifications();
+    setNotifications([]);
+  };
+
+  return (
+    <>
+      <section class="card notification-history-head">
+        <div>
+          <div class="h-total">Отримані сповіщення</div>
+          <div class="m h-sub">Тут зберігаються сповіщення за останні 24 години.</div>
+        </div>
+        {notifications.length > 0 && (
+          <button type="button" class="text-button" onClick={() => void clear()}>
+            Очистити
+          </button>
+        )}
+      </section>
+      {!loaded ? (
+        <div class="notification-history-empty m" role="status">Завантажуємо…</div>
+      ) : notifications.length === 0 ? (
+        <section class="card notification-history-empty m">Поки що сповіщень немає.</section>
+      ) : (
+        <section class="card notification-history-list" aria-label="Отримані сповіщення">
+          {notifications.map((item) => (
+            <article class="notification-history-item" key={item.id}>
+              <div class="notification-history-copy">
+                <b>{item.title}</b>
+                <div class="m">{item.body}</div>
+              </div>
+              <time class="sm" dateTime={new Date(item.receivedAt).toISOString()}>
+                {new Date(item.receivedAt).toLocaleString('uk-UA', {
+                  day: 'numeric',
+                  month: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </time>
+            </article>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+type HistoryTab = 'outages' | 'notifications';
+
+export function History() {
+  const [tab, setTab] = useState<HistoryTab>('outages');
+
+  useEffect(() => {
+    document.title = 'Історія · Світло є, чи нема?';
+  }, []);
+
+  return (
+    <div class="history-page">
+      <nav class="sg history-tabs" role="group" aria-label="Історія">
+        <button
+          type="button"
+          aria-pressed={tab === 'outages'}
+          class={tab === 'outages' ? 'active' : ''}
+          onClick={() => setTab('outages')}
+        >
+          Відключення
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === 'notifications'}
+          class={tab === 'notifications' ? 'active' : ''}
+          onClick={() => setTab('notifications')}
+        >
+          Сповіщення
+        </button>
+      </nav>
+      <div>
+        {tab === 'outages' ? <OutageHistory /> : <NotificationHistory />}
+      </div>
+    </div>
   );
 }

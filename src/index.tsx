@@ -1,4 +1,5 @@
-import { LocationProvider, Router, Route, hydrate, prerender as ssr } from 'preact-iso';
+import { LocationProvider, Router, Route, prerender as ssr } from 'preact-iso';
+import { render } from 'preact';
 import { useEffect } from 'preact/hooks';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
@@ -95,7 +96,11 @@ export function App() {
 }
 
 if (typeof window !== 'undefined') {
-  hydrate(<App />, document.getElementById('app')!);
+  const root = document.getElementById('app')!;
+  // The prerender uses default server state; browser storage can change the initial page tree.
+  // Start from a clean client tree instead of hydrating mismatched markup on reload.
+  root.replaceChildren();
+  render(<App />, root);
 }
 
 export async function prerender(data: Record<string, unknown>) {

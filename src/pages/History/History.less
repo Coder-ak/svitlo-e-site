@@ -6,6 +6,71 @@
   margin-top: 2px;
 }
 
+.history-page {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.history-tabs {
+  margin: 0 16px 12px;
+}
+
+.notification-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.text-button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notification-history-empty {
+  padding: 20px 16px;
+  text-align: center;
+}
+
+.notification-history-list {
+  padding: 4px 16px;
+}
+
+.notification-history-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--divider);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  time {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+.notification-history-copy {
+  min-width: 0;
+
+  .m {
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
 .bars {
   display: flex;
   align-items: flex-end;

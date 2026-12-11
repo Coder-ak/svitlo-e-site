@@ -21,10 +21,12 @@ export const TABS = [
 
 export function TabBar({ lightOn }: { lightOn: boolean }) {
   const { path } = useLocation();
+  // During direct loads/hydration the router context may briefly report its fallback path.
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : path;
   return (
     <nav class="tab-bar" aria-label="Розділи">
       {TABS.map((t) => {
-        const active = t.path === '/' ? path === '/' : path.startsWith(t.path);
+        const active = t.path === '/' ? currentPath === '/' : currentPath.startsWith(t.path);
         const key = t.path.slice(1) as keyof typeof icons;
         return (
           <a key={t.path} href={t.path} class={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>
