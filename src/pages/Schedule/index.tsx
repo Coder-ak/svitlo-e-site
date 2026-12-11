@@ -3,7 +3,7 @@ import { state, refresh, scope } from '../../api/store';
 import { GROUPS, isScopeReady } from '../../api/types';
 import { ChooseGroup } from '../../components/Shell/ChooseGroup';
 import type { Snapshot } from '../../api/types';
-import { addDays, dayRanges, diffGroupDay, formatRange, hasChanges, kyivTime } from '../../api/schedule';
+import { addDays, dayRanges, diffGroupDay, formatRange, formatCompactHours, hasChanges, kyivTime } from '../../api/schedule';
 import type { DayDiff, Range } from '../../api/schedule';
 import { updatedLabel } from '../../api/derive';
 import { useNow } from '../../hooks/useNow';
@@ -49,7 +49,7 @@ function DaySection({
 
   return (
     <section class="card day-section">
-      <div class="day-title-lg">{title}</div>
+      <div class="day-title-lg">{title} · Група {group}</div>
       {ranges === null ? (
         <div class="m unpublished">{unpublishedText}</div>
       ) : (
@@ -61,8 +61,8 @@ function DaySection({
             return (
               <div class="row" key={r[0]}>
                 <span>
-                  <b>{`Група ${group}`}</b>
-                  {` · ${formatRange(r)}`}
+                  {`${formatRange(r)} `}
+                  <span class="range-duration">({formatCompactHours(r[1] - r[0])})</span>
                 </span>
                 <span class="badges">
                   {isAdded && <span class="badge added-badge">Додано</span>}

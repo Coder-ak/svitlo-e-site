@@ -226,6 +226,22 @@ export function formatRange([s, e]: Range): string {
   return `${formatHM(s)} – ${formatHM(e)}`;
 }
 
+/** Compact duration in hours: 7½, 2¼, or 0.1 when not an exact quarter hour. */
+export function formatCompactHours(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(total / 60);
+  const remainder = total % 60;
+  if (remainder === 0) return String(hours);
+  if (remainder === 15) return `${hours}¼`;
+  if (remainder === 30) return `${hours}½`;
+  if (remainder === 45) return `${hours}¾`;
+  return (total / 60).toFixed(1).replace(/\.0$/, '');
+}
+
+export function formatRangeWithDuration(range: Range): string {
+  return `${formatRange(range)} (${formatCompactHours(range[1] - range[0])})`;
+}
+
 /** "5 год 35 хв" (status cards) or "5 г 35 хв" (lists). Rounds down to minutes. */
 export function formatDurationUk(ms: number, short = false): string {
   const total = Math.max(0, Math.floor(ms / 60000));

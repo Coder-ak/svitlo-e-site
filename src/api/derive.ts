@@ -24,7 +24,7 @@ export const timeLabel = (ms: number) => {
 export type NextOutage =
   | { kind: 'next'; start: number; end: number }
   /** an outage is in progress (or was scheduled to end but the light is not back yet) */
-  | { kind: 'ongoing'; start: number; end: number; overdue: boolean }
+  | { kind: 'ongoing'; start: number; end: number; overdue: boolean; lightOn: boolean | null }
   | { kind: 'none'; tomorrowPublished: boolean }
   | { kind: 'unknown' };
 
@@ -38,11 +38,13 @@ export function nextOutage(
   exp: ExpectedState,
   lightOn: boolean | null = null
 ): NextOutage {
-  if (exp.kind === 'off' && lightOn !== true) return { kind: 'ongoing', start: exp.start, end: exp.end, overdue: false };
+  // Keep the active scheduled interval visible even when the actual power has not
+  // gone out yet, so the card describes the interval that currently covers now.
+  if (exp.kind === 'off') return { kind: 'ongoing', start: exp.start, end: exp.end, overdue: false, lightOn };
   if (lightOn === false && exp.kind === 'on') {
     // light is still off after the scheduled end: keep showing that outage until it comes back
     const done = lastOutageToday(group, nowMs);
-    if (done) return { kind: 'ongoing', ...done, overdue: true };
+    if (done) return { kind: 'ongoing', ...done, overdue: true, lightOn };
   }
   if (exp.kind === 'unknown') return { kind: 'unknown' };
   const from = exp.kind === 'off' ? exp.end : nowMs;

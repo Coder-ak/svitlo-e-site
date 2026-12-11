@@ -168,21 +168,33 @@ export type RefreshReason = 'start' | 'scope' | 'manual' | 'pull' | 'resume' | '
 
 let etag: string | null = null;
 let inflight: Promise<void> | null = null;
-let again = false;
+let queuedRefresh: RefreshReason | null = null;
 let fails = 0;
 let retryTimer: number | undefined;
 
+const refreshPriority: Record<RefreshReason, number> = {
+  stream: 1,
+  poll: 1,
+  retry: 1,
+  resume: 2,
+  start: 3,
+  scope: 4,
+  manual: 5,
+  pull: 5,
+};
+
 export function refresh(reason: RefreshReason): Promise<void> {
   if (inflight) {
-    again = true;
-    return inflight;
+    if (!queuedRefresh || refreshPriority[reason] > refreshPriority[queuedRefresh]) queuedRefresh = reason;
+    const current = inflight;
+    // Let callers such as pull-to-refresh remain active through the queued fetch.
+    return current.then(() => inflight ?? undefined);
   }
   inflight = doRefresh(reason).finally(() => {
     inflight = null;
-    if (again) {
-      again = false;
-      void refresh('stream');
-    }
+    const queued = queuedRefresh;
+    queuedRefresh = null;
+    if (queued) void refresh(queued);
   });
   return inflight;
 }
@@ -205,6 +217,7 @@ async function doRefresh(reason: RefreshReason): Promise<void> {
     if (etag && hasData && !force && !state.peek().fromCache) headers['If-None-Match'] = etag;
     const res = await fetch(apiUrl('/snapshot', scope.peek()), {
       headers,
+      cache: force ? 'no-store' : 'default',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.status === 304) {
@@ -213,7 +226,10 @@ async function doRefresh(reason: RefreshReason): Promise<void> {
       const body: unknown = await res.json();
       if (!isValidSnapshot(body)) throw new ApiError('invalid snapshot', 502);
       etag = res.headers.get('ETag');
-      applySnapshot(body, { reset: force });
+      // A forced fetch bypasses the ETag, but its snapshot can still be older
+      // than a state already received through the live stream or push path.
+      // Always merge by version so a manual refresh cannot roll actual power back.
+      applySnapshot(body);
       confirm(res.headers.get('X-Server-Time') ?? body.serverTime);
     } else {
       throw new ApiError(`HTTP ${res.status}`, res.status);

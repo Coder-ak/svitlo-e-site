@@ -1,4 +1,4 @@
-import { formatDurationUk } from '../../api/schedule';
+import { formatCompactHours, formatDurationUk } from '../../api/schedule';
 import type { NextOutage } from '../../api/derive';
 import { timeLabel } from '../../api/derive';
 import './Cards.less';
@@ -17,9 +17,14 @@ export function NextOutageCard({ next, now, group }: { next: NextOutage; now: nu
     return (
       <section class="card next-card">
         {badge}
-        <div class="range">{`${timeLabel(next.start)} – ${timeLabel(next.end)}`}</div>
+        <div class="range">
+          {`${timeLabel(next.start)} – ${timeLabel(next.end)} `}
+          <span class="range-duration">({formatCompactHours((next.end - next.start) / 60000)})</span>
+        </div>
         <div class="m">
-          {next.overdue
+          {next.lightOn === true
+            ? `Світло поки є · за графіком інтервал до ${timeLabel(next.end)}`
+            : next.overdue
             ? 'Відключення триває, світло ще не повернулось'
             : `Відключення триває · залишилось ${formatDurationUk(next.end - now)}`}
         </div>
@@ -35,11 +40,14 @@ export function NextOutageCard({ next, now, group }: { next: NextOutage; now: nu
       </section>
     );
   }
-  const end = next.end > next.start ? timeLabel(next.end) : null;
+  const hasEnd = next.end > next.start;
   return (
     <section class="card next-card">
       {badge}
-      <div class="range">{end ? `${timeLabel(next.start)} – ${end}` : timeLabel(next.start)}</div>
+      <div class="range">
+        {hasEnd ? `${timeLabel(next.start)} – ${timeLabel(next.end)} ` : timeLabel(next.start)}
+        {hasEnd && <span class="range-duration">({formatCompactHours((next.end - next.start) / 60000)})</span>}
+      </div>
       <div class="m">{`Наступне відключення · через ${formatDurationUk(next.start - now)}`}</div>
     </section>
   );
