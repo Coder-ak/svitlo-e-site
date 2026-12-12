@@ -9,9 +9,9 @@
 .install-hint {
   position: fixed;
   z-index: 51;
-  left: 16px;
-  right: 16px;
-  max-width: 448px;
+  left: 8px;
+  right: 8px;
+  max-width: none;
   margin: 0 auto;
   background: var(--surface);
   border-radius: var(--radius-card);
@@ -20,6 +20,22 @@
 
   b { font-size: 16px; }
   .m { margin-top: 4px; }
+  .share-icon {
+    width: 18px;
+    height: 18px;
+    vertical-align: -4px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (min-width: 600px) {
+    left: 16px;
+    right: 16px;
+    max-width: 448px;
+  }
 
   .link {
     min-height: 44px;
@@ -42,10 +58,8 @@
     border-right: 10px solid transparent;
   }
 
-  /* iOS Safari: toolbar at the bottom, share button in the middle */
+  /* iOS Safari: toolbar at the bottom, share button in the middle. */
   &.ios {
-    // flush with the bottom edge of the page (over the tab bar), so the arrow points straight
-    // down at Safari's toolbar where the share button is
     bottom: calc(16px + env(safe-area-inset-bottom));
     &::after {
       bottom: -12px;
@@ -53,9 +67,22 @@
     }
   }
 
-  /* Android Chrome: menu in the top right corner */
+  /* iOS Chrome's share control is in the top-left corner. */
+  &.ios-chrome {
+    top: calc(20px + env(safe-area-inset-top));
+    bottom: auto;
+    &::after {
+      top: -12px;
+      bottom: auto;
+      left: 40px;
+      margin-left: 0;
+      border-bottom: 12px solid var(--surface);
+    }
+  }
+
+  /* Android Chrome menu is in the top-right corner. */
   &.android {
-    top: 72px;
+    top: calc(20px + env(safe-area-inset-top));
     &::after {
       top: -12px;
       left: auto;

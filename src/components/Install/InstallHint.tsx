@@ -15,6 +15,8 @@ export function InstallHint() {
   if (typeof window === 'undefined' || hidden || isStandalone()) return null;
   const p = platform();
   if (p === 'other') return null;
+  const isIOSChrome = p === 'ios' && /CriOS\//.test(navigator.userAgent);
+  const hintPosition = isIOSChrome ? 'ios-chrome' : p;
   const text =
     p === 'ios'
       ? 'Натисніть «Поділитись», потім «На початковий екран».'
@@ -30,9 +32,19 @@ export function InstallHint() {
   return (
     <>
       <div class="install-overlay" onClick={dismiss} aria-hidden="true" />
-      <aside class={`install-hint ${p}`} role="note">
+      <aside class={`install-hint ${hintPosition}`} role="note">
         <b>Додайте застосунок на екран</b>
-        <div class="m">{text}</div>
+        <div class="m">
+          {p === 'ios' ? (
+            <>
+              Натисніть{' '}
+              <svg class="share-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V3m0 0-5 5m5-5 5 5M5 13v7h14v-7" />
+              </svg>{' '}
+              «Поділитись», потім «На початковий екран».
+            </>
+          ) : text}
+        </div>
         <button type="button" class="link" onClick={dismiss}>
           Закрити підказку
         </button>
