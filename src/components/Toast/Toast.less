@@ -1,0 +1,71 @@
+.toast-host {
+  position: fixed;
+  z-index: 200;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 16px;
+  right: 16px;
+  max-width: 448px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none; /* only the toasts themselves take touches */
+}
+
+.toast {
+  pointer-events: auto;
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  animation: toast-in 0.25s ease-out both;
+
+  &.error {
+    color: var(--off-text);
+    background: var(--off-bg);
+    border-color: var(--off-border);
+  }
+
+  &.info {
+    color: var(--text);
+    background: var(--surface);
+    border-color: var(--border);
+  }
+
+  &.leaving {
+    animation: toast-out 0.2s ease-in both;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-140%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    transform: translateY(-140%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.leaving {
+    animation-duration: 0.01s;
+  }
+}

@@ -1,0 +1,167 @@
+/* Install hint: scrim + card with an arrow toward the browser control (mock "Install" boards) */
+.install-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--scrim);
+}
+
+.install-hint {
+  position: fixed;
+  z-index: 51;
+  left: 8px;
+  right: 8px;
+  max-width: none;
+  margin: 0 auto;
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+
+  b { font-size: 16px; }
+  .m { margin-top: 4px; }
+  .share-icon {
+    width: 18px;
+    height: 18px;
+    vertical-align: -4px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  @media (min-width: 600px) {
+    left: 16px;
+    right: 16px;
+    max-width: 448px;
+  }
+
+  .link {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    margin-left: -10px;
+    width: 0;
+    height: 0;
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+  }
+
+  /* iOS Safari: toolbar at the bottom, share button in the middle. */
+  &.ios {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    &::after {
+      bottom: -12px;
+      border-top: 12px solid var(--surface);
+    }
+  }
+
+  /* iOS Chrome's share control is in the top-left corner. */
+  &.ios-chrome {
+    top: calc(20px + env(safe-area-inset-top));
+    bottom: auto;
+    &::after {
+      top: -12px;
+      bottom: auto;
+      left: 40px;
+      margin-left: 0;
+      border-bottom: 12px solid var(--surface);
+    }
+  }
+
+  /* Android Chrome menu is in the top-right corner. */
+  &.android {
+    top: calc(20px + env(safe-area-inset-top));
+    &::after {
+      top: -12px;
+      left: auto;
+      right: 20px;
+      border-bottom: 12px solid var(--surface);
+    }
+  }
+}
+
+.install-hint.notify {
+  // above the tab bar, centred; no arrow: it points at the app's own Settings tab, not at the browser
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  &::after { display: none; }
+  .hint-btn { margin-top: 12px; }
+  .link { display: block; width: 100%; text-align: center; }
+}
+
+.notify-top {
+  text-align: center;
+  padding: 24px 20px;
+
+  svg { display: block; margin: 0 auto; }
+  .n-title { font-size: 20px; font-weight: 700; margin: 12px 0 6px; }
+}
+
+.notify-list {
+  padding: 8px 16px;
+  .notify-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 0;
+  }
+}
+
+.allow-note { padding: 14px 16px; .m { margin-top: 4px; } }
+
+.preview {
+  background: var(--notif-card);
+  color: #fff;
+  border: 0;
+  .preview-app { color: #b9c6d8; }
+  .preview-title { font-weight: 700; margin: 4px 0; }
+  .preview-body { color: #d6e0ee; font-size: 14px; }
+}
+
+.notify-actions {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  .m { text-align: center; }
+  .later {
+    min-height: 48px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.block-group + .block-group { margin-top: 16px; }
+.block-title { font-weight: 700; margin-bottom: 8px; }
+.block-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 6px 0;
+}
+.step-badge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
