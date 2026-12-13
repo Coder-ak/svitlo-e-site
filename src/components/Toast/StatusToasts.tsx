@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { scope, state } from '../../api/store';
 import { isScopeReady } from '../../api/types';
 import { timeLabel } from '../../api/derive';
+import { dayRanges, formatHM, kyivTime } from '../../api/schedule';
 import { dismissToastByKey, showToast } from './toast';
 
 const SEEN_KEY = 'svitlo-seen-schedule-version';
@@ -12,6 +13,27 @@ function seenVersion(): number {
   } catch {
     return 0;
   }
+}
+
+function formatDurationDelta(minutes: number): string {
+  const hours = Math.floor(Math.abs(minutes) / 60);
+  const mins = Math.abs(minutes) % 60;
+  const duration = [hours ? `${hours} год` : '', mins ? `${mins} хв` : ''].filter(Boolean).join(' ');
+  return `${minutes > 0 ? '+' : '−'}${duration}`;
+}
+
+function todayScheduleMessage(snap: NonNullable<typeof state.value.snapshot>, group: string): string {
+  const today = kyivTime(Date.now()).date;
+  const current = dayRanges(snap.schedule.current?.groups[group], today);
+  if (!current) return `Графік змінено о ${timeLabel(Date.parse(snap.schedule.changedAt!))}`;
+
+  const previous = dayRanges(snap.schedule.previous?.groups[group], today);
+  const intervals = current.map(([start, end]) => {
+    const old = previous?.find(([oldStart]) => oldStart === start);
+    const delta = old ? end - start - (old[1] - old[0]) : 0;
+    return `${formatHM(start)}–${formatHM(end)}${delta ? ` (${formatDurationDelta(delta)})` : ''}`;
+  });
+  return `Сьогодні: ${intervals.length ? intervals.join(', ') : 'немає відключень'}`;
 }
 
 /** Turns app state changes into fly-out toasts: schedule changes, offline, old data, stale schedule. */
@@ -38,7 +60,7 @@ export function StatusToasts() {
     } catch {
       /* ignore */
     }
-    showToast(`Графік змінено о ${timeLabel(Date.parse(changedAt))}`, 'warn', 'schedule-changed');
+    showToast(todayScheduleMessage(snap, group!), 'warn', 'schedule-changed');
   }, [version, changed, changedAt, snap === null]);
 
   useEffect(() => {
