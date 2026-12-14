@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import { apiUrl } from '../../api/client';
 import { GROUPS } from '../../api/types';
 import {
@@ -24,6 +24,14 @@ type MessageStatus = {
   total?: number;
   recipientCount?: number;
   messageId?: string;
+};
+
+const PREFERENCE_LABELS: Record<string, string> = {
+  actualState: 'Світло зникло або з’явилось',
+  scheduleChanges: 'Зміна графіка',
+  reminders: 'Попередження про відключення',
+  reminderLeadMinutes: 'Попередити за, хвилин',
+  quietHours: 'Тихі години',
 };
 
 function fromBase64Url(value: string): ArrayBuffer {
@@ -93,27 +101,82 @@ function rows(value: unknown): [string, string][] {
     return value.map((entry, index) => {
       if (typeof entry === 'object' && entry !== null) {
         const row = entry as Record<string, unknown>;
-        return [String(row.name ?? row.key ?? row.value ?? index), String(row.count ?? row.total ?? row.value ?? '—')];
+        return [String(row.name ?? row.key ?? row.value ?? index), formatStatValue(row.count ?? row.total ?? row.value ?? '—')];
       }
-      return [String(index + 1), String(entry)];
+      return [String(index + 1), formatStatValue(entry)];
     });
   }
-  if (typeof value === 'object' && value !== null) return Object.entries(value as Record<string, unknown>).map(([key, count]) => [key, String(count)]);
+  if (typeof value === 'object' && value !== null) {
+    return flattenStatRows(value as Record<string, unknown>);
+  }
   return [];
+}
+
+function formatStatValue(value: unknown): string {
+  if (typeof value === 'boolean') return value ? 'Так' : 'Ні';
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+
+function flattenStatRows(value: Record<string, unknown>, parent = ''): [string, string][] {
+  const result: [string, string][] = [];
+  for (const [key, child] of Object.entries(value)) {
+    // `restored` is a server-side compatibility flag rather than an independent
+    // setting, and IDs do not help explain aggregate preference statistics.
+    if (key === '_id' || key === 'restored') continue;
+    const label = PREFERENCE_LABELS[key] ?? (key === 'true' ? 'Увімкнено' : key === 'false' ? 'Вимкнено' : key);
+    const path = parent ? `${parent} · ${label}` : label;
+    if (typeof child === 'object' && child !== null && !Array.isArray(child)) {
+      const counts = child as Record<string, unknown>;
+      const onCount = counts.true ?? counts.on ?? counts.enabled;
+      const offCount = counts.false ?? counts.off ?? counts.disabled;
+      if (PREFERENCE_LABELS[key] && (onCount !== undefined || offCount !== undefined)) {
+        result.push([path, `on/off ${formatStatValue(onCount ?? 0)}/${formatStatValue(offCount ?? 0)}`]);
+        continue;
+      }
+      result.push(...flattenStatRows(child as Record<string, unknown>, path));
+      continue;
+    }
+    if (Array.isArray(child)) {
+      child.forEach((entry, index) => {
+        const arrayPath = `${path} · ${index + 1}`;
+        if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) {
+          result.push(...flattenStatRows(entry as Record<string, unknown>, arrayPath));
+        } else {
+          result.push([arrayPath, formatStatValue(entry)]);
+        }
+      });
+      continue;
+    }
+    result.push([path, formatStatValue(child)]);
+  }
+  return result;
 }
 
 function StatRows({ title, value }: { title: string; value: unknown }) {
   const entries = rows(value);
   if (!entries.length) return null;
+  const hasPairedCounts = entries.some(([, count]) => count.startsWith('on/off '));
   return (
     <section class="card admin-card">
       <h2>{title}</h2>
       <div class="admin-stat-list">
-        {entries.map(([key, count]) => (
-          <div class="admin-stat-row" key={key}>
-            <span>{key}</span><b>{count}</b>
+        {hasPairedCounts && (
+          <div class="admin-stat-row admin-stat-column-header" aria-hidden="true">
+            <span />
+            <b>on/off</b>
           </div>
-        ))}
+        )}
+        {entries.map(([key, count]) => {
+          const pairedCounts = count.startsWith('on/off ');
+          return (
+            <div class="admin-stat-row" key={key}>
+              <span>{key}</span>
+              <b>{pairedCounts ? count.slice('on/off '.length) : count}</b>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -167,6 +230,9 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
           setStage('enroll');
           setError('');
           return;
+        }
+        if (!('flowId' in start) || !('options' in start)) {
+          throw new Error('Сервер не повернув параметри passkey для входу.');
         }
         const optionsJSON = cleanCredentialHints(start.options, 'allowCredentials') as PublicKeyCredentialRequestOptionsJSON;
         const response = await startAuthentication({ optionsJSON });
@@ -241,11 +307,11 @@ export function Admin() {
     try { sessionStorage.setItem(TOKEN_KEY, next); } catch { /* session storage may be disabled */ }
     setToken(next);
   };
-  const logout = () => {
+  const logout = useCallback(() => {
     try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
     setToken(''); setStats(null); setMessageStatus(null); setMessageId('');
-  };
-  const loadStats = async () => {
+  }, []);
+  const loadStats = useCallback(async () => {
     if (!token) return;
     setStatsBusy(true); setStatsError('');
     try {
@@ -255,12 +321,14 @@ export function Admin() {
       setStatsError(message);
       if (/401|403|unauthor/i.test(message)) logout();
     } finally { setStatsBusy(false); }
-  };
+  }, [token, logout]);
 
   useEffect(() => { document.title = 'Адміністрування · Світло є, чи нема?'; }, []);
-  useEffect(() => { if (token) void loadStats(); }, [token]);
+  useEffect(() => { if (token) void loadStats(); }, [loadStats, token]);
+  const messageStatusKey = String(messageStatus?.status ?? '').toLowerCase();
+  const shouldPollMessage = Boolean(token && messageId && ['queued', 'pending', 'sending', 'processing'].includes(messageStatusKey));
   useEffect(() => {
-    if (!token || !messageId || !messageStatus || !['queued', 'pending', 'sending', 'processing'].includes(String(messageStatus.status).toLowerCase())) return;
+    if (!shouldPollMessage) return;
     let active = true;
     const poll = window.setInterval(() => {
       void request<MessageStatus>(`/admin/messages/${encodeURIComponent(messageId)}`, {}, token)
@@ -268,7 +336,7 @@ export function Admin() {
         .catch((e) => { if (active) setMessageError(e instanceof Error ? e.message : 'Не вдалося оновити стан надсилання.'); });
     }, 3000);
     return () => { active = false; window.clearInterval(poll); };
-  }, [token, messageId, messageStatus?.status]);
+  }, [token, messageId, shouldPollMessage]);
 
   const target = (): Target => targetKind === 'all'
     ? { kind: 'all' }
@@ -315,6 +383,10 @@ export function Admin() {
   const prefs = stats?.preferences ?? stats?.preferenceCounts ?? stats?.byPreference;
   const leads = stats?.reminderLeadMinutes ?? stats?.byReminderLeadMinutes;
   const quiet = stats?.quietHours ?? stats?.byQuietHours;
+  const preferenceStats = {
+    ...(typeof prefs === 'object' && prefs !== null && !Array.isArray(prefs) ? prefs as Record<string, unknown> : prefs === undefined ? {} : { preferences: prefs }),
+    ...(quiet === undefined ? {} : { quietHours: quiet }),
+  };
 
   return (
     <main class="admin-page">
@@ -331,9 +403,8 @@ export function Admin() {
       <StatRows title="За районом" value={byArea} />
       <StatRows title="За частиною" value={byPart} />
       <StatRows title="За групою" value={byGroup} />
-      <StatRows title="Параметри сповіщень" value={prefs} />
+      <StatRows title="Параметри сповіщень" value={preferenceStats} />
       <StatRows title="Нагадування, хвилин до відключення" value={leads} />
-      <StatRows title="Тихі години" value={quiet} />
 
       <section class="card admin-card admin-composer">
         <h2>Нове повідомлення</h2>

@@ -61,7 +61,7 @@ export function StatusToasts() {
       /* ignore */
     }
     showToast(todayScheduleMessage(snap, group!), 'warn', 'schedule-changed');
-  }, [version, changed, changedAt, snap === null]);
+  }, [version, changed, changedAt, snap, sc, group]);
 
   useEffect(() => {
     if (offline && snap) {
@@ -73,7 +73,7 @@ export function StatusToasts() {
     } else {
       dismissToastByKey('offline');
     }
-  }, [offline, snap === null]);
+  }, [offline, snap, confirmedAt]);
 
   useEffect(() => {
     if (oldData) {
@@ -81,7 +81,7 @@ export function StatusToasts() {
     } else {
       dismissToastByKey('old-data');
     }
-  }, [oldData]);
+  }, [oldData, confirmedAt]);
 
   useEffect(() => {
     if (scheduleStale) {
@@ -93,7 +93,7 @@ export function StatusToasts() {
     } else {
       dismissToastByKey('schedule-stale');
     }
-  }, [scheduleStale]);
+  }, [scheduleStale, lastSuccess]);
 
   return null;
 }

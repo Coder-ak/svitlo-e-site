@@ -9,7 +9,7 @@ function saveNotification(payload) {
     let request;
     try {
       request = indexedDB.open(DB_NAME, DB_VERSION);
-    } catch (e) {
+    } catch {
       resolve();
       return;
     }
@@ -42,7 +42,7 @@ function saveNotification(payload) {
         };
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
-      } catch (e) {
+      } catch {
         resolve();
       }
     };
@@ -54,7 +54,7 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 function ack(payload, kind) {
   if (!payload || !payload.ackId) return Promise.resolve();
-  return fetch(API + '/push/ack', {
+  return fetch(`${API}/push/ack`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ackId: payload.ackId, kind }),
@@ -66,7 +66,7 @@ function parse(event) {
   try {
     const p = event.data && event.data.json();
     if (p && typeof p.title === 'string' && typeof p.body === 'string') return p;
-  } catch (e) {
+  } catch {
     /* ignore */
   }
   return null;
@@ -99,7 +99,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
-      const url = new URL('/?refresh=' + encodeURIComponent(payload.eventId || Date.now()), self.location.origin).href;
+      const url = new URL(`/?refresh=${encodeURIComponent(payload.eventId || Date.now())}`, self.location.origin).href;
       const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const existing = wins.find((w) => 'focus' in w);
       if (existing) {
@@ -108,7 +108,7 @@ self.addEventListener('notificationclick', (event) => {
         if ('navigate' in existing) {
           try {
             await existing.navigate(url);
-          } catch (e) {
+          } catch {
             /* ignore */
           }
         }

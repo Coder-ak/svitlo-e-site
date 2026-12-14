@@ -47,8 +47,7 @@ export function nextOutage(
     if (done) return { kind: 'ongoing', ...done, overdue: true, lightOn };
   }
   if (exp.kind === 'unknown') return { kind: 'unknown' };
-  const from = exp.kind === 'off' ? exp.end : nowMs;
-  const start = nextOutageStart(group, from);
+  const start = nextOutageStart(group, nowMs);
   if (start !== null) {
     const after = expectedState(group, start);
     return { kind: 'next', start, end: after.kind === 'off' ? after.end : start };

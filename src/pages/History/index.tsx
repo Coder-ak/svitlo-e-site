@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import { scope, state } from '../../api/store';
 import { isLivePart, isScopeReady } from '../../api/types';
 import { ChooseGroup } from '../../components/Shell/ChooseGroup';
@@ -50,7 +50,7 @@ function OutageHistory() {
     document.title = 'Історія · Світло є, чи нема?';
   }, []);
 
-  const load = async (d: number, more: boolean) => {
+  const load = useCallback(async (d: number, more: boolean) => {
     setLoading(true);
     setError(null);
     try {
@@ -65,13 +65,13 @@ function OutageHistory() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [part]);
 
   useEffect(() => {
     setOutages(null);
     setShown(PAGE);
     if (live) void load(HISTORY_STEP_DAYS, false);
-  }, [part, live]);
+  }, [part, live, load]);
 
   if (!isScopeReady(scope.value)) return <ChooseGroup />;
   if (!live) {
@@ -291,7 +291,7 @@ export function History() {
 
   return (
     <div class="history-page">
-      <nav class="sg history-tabs" role="group" aria-label="Історія">
+      <nav class="sg history-tabs" aria-label="Історія">
         <button
           type="button"
           aria-pressed={tab === 'outages'}
