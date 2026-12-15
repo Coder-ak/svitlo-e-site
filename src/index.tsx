@@ -16,6 +16,7 @@ import { Header } from './components/Shell/Header';
 import { TabBar } from './components/Shell/TabBar';
 import { ToastHost } from './components/Toast/Toast';
 import { NotifyHint } from './components/Install/NotifyHint';
+import { EmbeddedHint } from './components/Install/EmbeddedHint';
 import { StatusToasts } from './components/Toast/StatusToasts';
 import { LoadingCover } from './components/Shell/LoadingCover';
 import { Home } from './pages/Home/index';
@@ -89,6 +90,7 @@ export function App() {
       </div>
       {s.loading && <LoadingCover />}
       <NotifyHint />
+      <EmbeddedHint />
       <StatusToasts />
       <ToastHost />
     </LocationProvider>

@@ -6,6 +6,17 @@
   background: var(--scrim);
 }
 
+.share-icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .install-hint {
   position: fixed;
   z-index: 51;
@@ -20,16 +31,6 @@
 
   b { font-size: 16px; }
   .m { margin-top: 4px; }
-  .share-icon {
-    width: 18px;
-    height: 18px;
-    vertical-align: -4px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
 
   @media (min-width: 600px) {
     left: 16px;
@@ -164,4 +165,13 @@
   font-weight: 600;
   display: grid;
   place-items: center;
+}
+
+/* WebView notice: above the loading cover, centred, no arrow */
+.install-overlay.embedded { z-index: 200; }
+.install-hint.embedded {
+  z-index: 201;
+  top: auto;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  &::after { display: none; }
 }

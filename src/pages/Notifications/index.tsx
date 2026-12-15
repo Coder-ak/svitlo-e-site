@@ -1,6 +1,15 @@
 import { useEffect } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { enable, needsInstallForPush, push, pushSupported, recheckPermission, sendTest, reconcile } from '../../api/push';
+import {
+  NOTIFY_BLOCKED_TITLE,
+  NOTIFY_IOS_INSTALL_INTRO,
+  NOTIFY_IOS_INSTALL_OUTRO,
+  NOTIFY_ON_TITLE,
+  NOTIFY_UNAVAILABLE_TITLE,
+  NOTIFY_UNSUPPORTED_TEXT,
+} from '../../copy';
+import { IosInstallSteps } from '../../components/Install/IosInstallSteps';
 import '../../components/Install/Install.less';
 
 function Blocked() {
@@ -23,7 +32,7 @@ function Blocked() {
     <>
       <section class="card notify-top">
         <BellIcon off />
-        <div class="n-title">Сповіщення заблоковані</div>
+        <div class="n-title">{NOTIFY_BLOCKED_TITLE}</div>
         <div class="m">Браузер більше не питає дозволу. Увімкніть їх вручну, потім поверніться сюди.</div>
       </section>
       <section class="card">
@@ -112,13 +121,17 @@ export function Notifications() {
     return (
       <section class="card notify-top">
         <BellIcon off />
-        <div class="n-title">Сповіщення недоступні</div>
+        <div class="n-title">{NOTIFY_UNAVAILABLE_TITLE}</div>
         <div class="m">
           {needsInstallForPush()
-            ? 'На iPhone сповіщення працюють лише в застосунку на екрані «Додому». Додайте його і поверніться сюди.'
+            ? (
+                <>
+                  {NOTIFY_IOS_INSTALL_INTRO} <IosInstallSteps /> {NOTIFY_IOS_INSTALL_OUTRO}
+                </>
+              )
             : !p.enabled && pushSupported()
               ? 'Сповіщення тимчасово недоступні. Спробуйте пізніше.'
-              : 'Цей браузер не підтримує сповіщень.'}
+              : NOTIFY_UNSUPPORTED_TEXT}
         </div>
       </section>
     );
@@ -130,7 +143,7 @@ export function Notifications() {
       <>
         <section class="card notify-top">
           <BellIcon />
-          <div class="n-title">Сповіщення увімкнено</div>
+          <div class="n-title">{NOTIFY_ON_TITLE}</div>
           <div class="m">Так виглядатиме сповіщення:</div>
         </section>
         <section class="card preview" aria-hidden="true">

@@ -6,6 +6,7 @@ import {
   QUIET_HOURS,
   disable,
   enable,
+  isEmbeddedBrowser,
   moveToScope,
   needsInstallForPush,
   push,
@@ -14,6 +15,18 @@ import {
   sendTest,
   updatePrefs,
 } from '../../api/push';
+import {
+  EMBEDDED_TEXT,
+  EMBEDDED_TITLE,
+  NOTIFY_BLOCKED_TITLE,
+  NOTIFY_IOS_INSTALL_INTRO,
+  NOTIFY_IOS_INSTALL_OUTRO,
+  NOTIFY_OFF_TITLE,
+  NOTIFY_ON_TITLE,
+  NOTIFY_UNAVAILABLE_TITLE,
+  NOTIFY_UNSUPPORTED_TEXT,
+} from '../../copy';
+import { IosInstallSteps } from '../../components/Install/IosInstallSteps';
 import { theme } from '../../theme';
 import type { Theme } from '../../theme';
 import './Settings.less';
@@ -96,26 +109,34 @@ const LAST_GROUP_KEY = 'svitlo-last-group';
 
 function NotificationsCard({ ready }: { ready: boolean }) {
   const p = push.value;
-  if (!pushSupported()) {
+  if (isEmbeddedBrowser()) {
     return (
       <section class="card warn">
-        <b>Сповіщення недоступні</b>
-        <div class="m card-text">Цей браузер не підтримує сповіщень.</div>
+        <b>{EMBEDDED_TITLE}</b>
+        <div class="m card-text">{EMBEDDED_TEXT}</div>
       </section>
     );
   }
   if (needsInstallForPush()) {
     return (
       <section class="card warn">
-        <b>Сповіщення недоступні</b>
-        <div class="m card-text">На iPhone сповіщення працюють лише в застосунку на екрані «Додому». Додайте його і поверніться сюди.</div>
+        <b>{NOTIFY_UNAVAILABLE_TITLE}</b>
+        <div class="m card-text">{NOTIFY_IOS_INSTALL_INTRO} <IosInstallSteps /> {NOTIFY_IOS_INSTALL_OUTRO}</div>
+      </section>
+    );
+  }
+  if (!pushSupported()) {
+    return (
+      <section class="card warn">
+        <b>{NOTIFY_UNAVAILABLE_TITLE}</b>
+        <div class="m card-text">{NOTIFY_UNSUPPORTED_TEXT}</div>
       </section>
     );
   }
   if (!ready) {
     return (
       <section class="card warn">
-        <b>Сповіщення вимкнені</b>
+        <b>{NOTIFY_OFF_TITLE}</b>
         <div class="m card-text">Спочатку оберіть групу: сповіщення надсилаються для вашої групи.</div>
       </section>
     );
@@ -123,7 +144,7 @@ function NotificationsCard({ ready }: { ready: boolean }) {
   if (p.permission === 'denied') {
     return (
       <section class="card warn">
-        <b>Сповіщення заблоковані</b>
+        <b>{NOTIFY_BLOCKED_TITLE}</b>
         <div class="m card-text with-btn">Браузер більше не питає дозволу. Увімкніть їх вручну в налаштуваннях браузера.</div>
         <a class="btn-primary" href="/notifications">
           Як увімкнути
@@ -134,7 +155,7 @@ function NotificationsCard({ ready }: { ready: boolean }) {
   if (p.subscribed) {
     return (
       <section class="card">
-        <b>Сповіщення увімкнено</b>
+        <b>{NOTIFY_ON_TITLE}</b>
         <div class="m card-text with-btn">Налаштуйте нижче, про що повідомляти.</div>
         {/* TEST-ONLY: remove together with sendTest() after the testing period */}
         <button type="button" class="btn-secondary" disabled={p.busy} onClick={() => void sendTest()}>
@@ -153,7 +174,7 @@ function NotificationsCard({ ready }: { ready: boolean }) {
   }
   return (
     <section class="card warn">
-      <b>Сповіщення вимкнені</b>
+      <b>{NOTIFY_OFF_TITLE}</b>
       <div class="m card-text with-btn">
         Після натискання кнопки браузер покаже системне вікно. Щоб отримувати сповіщення, натисніть у ньому «Дозволити».
       </div>

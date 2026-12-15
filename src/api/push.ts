@@ -111,6 +111,27 @@ export function platform(): 'ios' | 'android' | 'other' {
   return 'other';
 }
 
+const EMBEDDED_UA = /;\s*wv\)|\bWebView\b|\bInstagram\b|\bFBAN|\bFBAV|\bFB_IAB|Telegram|WhatsApp|MicroMessenger|\bLine\/|Snapchat|musical_ly|BytedanceWebview|LinkedInApp|\bGSA\//i;
+
+/**
+ * Best-effort detection of a browser embedded in another app. Custom Tabs look like plain Chrome and
+ * cannot be detected.
+ */
+export function isEmbeddedBrowser(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isStandalone()) return false;
+  const ua = navigator.userAgent;
+  if (EMBEDDED_UA.test(ua)) return true;
+  const p = platform();
+  if (p === 'other') return false;
+  // Real Safari/Chrome tabs have service workers (and PushManager on Android); app webviews often lack them
+  // even with a regular-looking user-agent (e.g. Telegram).
+  if (!('serviceWorker' in navigator)) return true;
+  if (p === 'android') return !('PushManager' in window) || (/Version\/4\.0/i.test(ua) && /Chrome\//i.test(ua));
+  // iOS: real browsers carry `Version/` (Safari) or their own token; bare WKWebViews have neither.
+  return /AppleWebKit/i.test(ua) && !/Version\/|CriOS\/|FxiOS\/|EdgiOS\/|OPiOS\//i.test(ua);
+}
+
 /** iOS only allows Web Push from the installed Home Screen app. */
 export function needsInstallForPush(): boolean {
   return platform() === 'ios' && !isStandalone();
