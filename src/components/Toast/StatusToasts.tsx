@@ -3,6 +3,7 @@ import { scope, state } from '../../api/store';
 import { isScopeReady } from '../../api/types';
 import { timeLabel } from '../../api/derive';
 import { dayRanges, formatHM, kyivTime } from '../../api/schedule';
+import { intervalDurationDelta } from '../../api/interval-diff';
 import { dismissToastByKey, showToast } from './toast';
 
 const SEEN_KEY = 'svitlo-seen-schedule-version';
@@ -29,8 +30,7 @@ function todayScheduleMessage(snap: NonNullable<typeof state.value.snapshot>, gr
 
   const previous = dayRanges(snap.schedule.previous?.groups[group], today);
   const intervals = current.map(([start, end]) => {
-    const old = previous?.find(([oldStart]) => oldStart === start);
-    const delta = old ? end - start - (old[1] - old[0]) : 0;
+    const delta = intervalDurationDelta([start, end], previous) ?? 0;
     return `${formatHM(start)}–${formatHM(end)}${delta ? ` (${formatDurationDelta(delta)})` : ''}`;
   });
   return `Сьогодні: ${intervals.length ? intervals.join(', ') : 'немає відключень'}`;
