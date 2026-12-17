@@ -74,13 +74,20 @@ function decodeError(data: unknown, fallback: string): string {
     : fallback;
 }
 
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}, token?: string): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(apiUrl(path), { ...init, headers, signal: AbortSignal.timeout(15_000) });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw new Error(decodeError(data, `Помилка сервера (${response.status})`));
+  if (!response.ok) throw new ApiError(decodeError(data, `Помилка сервера (${response.status})`), response.status);
   return data as T;
 }
 
@@ -186,9 +193,17 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
   const [stage, setStage] = useState<'login' | 'enroll'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [enrollmentToken, setEnrollmentToken] = useState('');
+  const [setupCode, setSetupCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const returnToLogin = () => {
+    setStage('login');
+    setPassword('');
+    setSetupCode('');
+    setError('');
+  };
 
   const run = async (event: Event) => {
     event.preventDefault();
@@ -200,36 +215,33 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
         if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
         const start = await request<{ flowId: string; options: Record<string, any> }>(
           '/admin/auth/passkey/register/options',
-          jsonBody({}),
-          enrollmentToken
+          jsonBody({ username, password, setupCode })
         );
         const optionsJSON = cleanCredentialHints(start.options, 'excludeCredentials') as PublicKeyCredentialCreationOptionsJSON;
         const response = await startRegistration({ optionsJSON });
-        const result = await request<{ token: string }>(
+        const result = await request<{ enrolled: boolean }>(
           '/admin/auth/passkey/register/verify',
-          jsonBody({ flowId: start.flowId, response }),
-          enrollmentToken
+          jsonBody({ flowId: start.flowId, response })
         );
-        if (!result.token) throw new Error('Сервер не повернув токен доступу після створення passkey.');
-        onLogin(result.token);
+        if (result.enrolled !== true) throw new Error('Сервер не підтвердив створення passkey.');
+        setSetupCode('');
+        setPassword('');
+        setStage('login');
+        setNotice('Passkey успішно створено. Тепер увійдіть за допомогою нового passkey.');
       } else {
         if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('Цей браузер не підтримує passkeys.');
-        const start = await request<
-          | { enrollmentRequired: true; enrollmentToken: string }
-          | { flowId: string; options: Record<string, any> }
-        >(
-          '/admin/auth/login',
-          jsonBody({ username, password })
-        );
-        if ('enrollmentRequired' in start && start.enrollmentRequired === true) {
-          if (!('enrollmentToken' in start) || typeof start.enrollmentToken !== 'string' || !start.enrollmentToken) {
-            throw new Error('Сервер не повернув токен для обов’язкового налаштування passkey.');
+        let start: { flowId?: string; options?: Record<string, any> };
+        try {
+          start = await request<{ flowId?: string; options?: Record<string, any> }>(
+            '/admin/auth/login', jsonBody({ username, password })
+          );
+        } catch (loginError) {
+          if (loginError instanceof ApiError && loginError.status === 409 && loginError.message.toLowerCase() === 'passkey not enrolled') {
+            setStage('enroll');
+            setNotice('Для цього облікового запису потрібно створити passkey. Введіть пароль і одноразовий код налаштування.');
+            return;
           }
-          setEnrollmentToken(start.enrollmentToken);
-          setPassword('');
-          setStage('enroll');
-          setError('');
-          return;
+          throw loginError;
         }
         if (!('flowId' in start) || !('options' in start)) {
           throw new Error('Сервер не повернув параметри passkey для входу.');
@@ -258,7 +270,14 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Не вдалося виконати запит.');
+      const message = e instanceof Error ? e.message : 'Не вдалося виконати запит.';
+      if (e instanceof ApiError && e.status === 409 && /already enrolled/i.test(message)) {
+        setError('Для цього облікового запису passkey вже створено. Поверніться до входу й увійдіть за допомогою passkey.');
+      } else if (e instanceof ApiError && (e.status === 410 || /(expired|flow|registration)/i.test(message))) {
+        setError('Спроба створення passkey завершилася або стала недійсною. Поверніться до входу та почніть налаштування ще раз.');
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -273,7 +292,18 @@ function Login({ onLogin }: { onLogin: (token: string) => void }) {
           <label class="admin-field">Ім’я адміністратора<input autoComplete="username" required value={username} onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)} /></label>
           <label class="admin-field">Пароль<input type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)} /></label>
           {error && <p class="admin-alert" role="alert">{error}</p>}
+          {notice && <p class="admin-notice" role="status">{notice}</p>}
           <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : 'Увійти'}</button>
+        </form>
+      </> : stage === 'enroll' ? <>
+        <p class="admin-help">Для цього облікового запису потрібно створити passkey. Введіть пароль і одноразовий код налаштування.</p>
+        <form onSubmit={run}>
+          <label class="admin-field">Ім’я адміністратора<input autoComplete="username" required readOnly value={username} /></label>
+          <label class="admin-field">Пароль<input type="password" autoComplete="current-password" required value={password} onInput={(e) => setPassword((e.currentTarget as HTMLInputElement).value)} /></label>
+          <label class="admin-field">Одноразовий код налаштування<input autoComplete="off" required value={setupCode} onInput={(e) => setSetupCode((e.currentTarget as HTMLInputElement).value)} /></label>
+          {error && <p class="admin-alert" role="alert">{error}</p>}
+          <button class="btn-primary" disabled={busy}>{busy ? 'Зачекайте…' : 'Створити passkey'}</button>
+          <button type="button" class="admin-text-button" disabled={busy} onClick={returnToLogin}>Повернутися до входу</button>
         </form>
       </> : <>
         <p class="admin-help">Для першого входу потрібно створити passkey. Після цього відкриється панель адміністратора.</p>
