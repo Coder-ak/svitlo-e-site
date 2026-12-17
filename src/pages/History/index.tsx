@@ -120,7 +120,7 @@ function OutageHistory() {
             {week.map((d, i) => (
               <div key={d} class="bar-col">
                 <span class="bar-val">{perDayMs[i] ? hoursLabel(perDayMs[i]) : ''}</span>
-                <div class="bar" style={{ height: `${Math.max(2, (perDayMs[i] / 3600000) * 14)}px` }} />
+                <div class="bar" style={{ height: `${Math.max(2, (perDayMs[i] / max) * 110)}px` }} />
                 <span class="sm">{weekdayShort(d)}</span>
               </div>
             ))}
