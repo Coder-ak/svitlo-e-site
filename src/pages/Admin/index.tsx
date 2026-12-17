@@ -410,6 +410,7 @@ export function Admin() {
   const byArea = stats?.byArea ?? stats?.areaCounts ?? active?.byArea ?? stats?.area ?? stats?.areas;
   const byPart = stats?.byPart ?? stats?.partCounts ?? active?.byPart ?? stats?.part ?? stats?.parts;
   const byGroup = stats?.byGroup ?? stats?.groupCounts ?? active?.byGroup ?? stats?.group ?? stats?.groups;
+  const byPlatform = stats?.byPlatform;
   const prefs = stats?.preferences ?? stats?.preferenceCounts ?? stats?.byPreference;
   const leads = stats?.reminderLeadMinutes ?? stats?.byReminderLeadMinutes;
   const quiet = stats?.quietHours ?? stats?.byQuietHours;
@@ -433,6 +434,7 @@ export function Admin() {
       <StatRows title="За районом" value={byArea} />
       <StatRows title="За частиною" value={byPart} />
       <StatRows title="За групою" value={byGroup} />
+      <StatRows title="За платформою" value={byPlatform} />
       <StatRows title="Параметри сповіщень" value={preferenceStats} />
       <StatRows title="Нагадування, хвилин до відключення" value={leads} />
 
