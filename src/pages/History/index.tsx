@@ -14,7 +14,7 @@ import {
   weekdayShort,
 } from '../../api/history';
 import type { Outage } from '../../api/history';
-import { addDays, kyivTime, kyivWallToEpoch, formatHM, formatCompactHours } from '../../api/schedule';
+import { addDays, kyivTime, kyivWallToEpoch, formatHM } from '../../api/schedule';
 import { useNow } from '../../hooks/useNow';
 import { showToast } from '../../components/Toast/toast';
 import { ErrorCard } from '../../components/Shell/ErrorCard';
@@ -32,6 +32,11 @@ function dayLabel(date: string, today: string): string {
   if (date === today) return 'Сьогодні';
   if (date === addDays(today, -1)) return 'Вчора';
   return formatDateUk(date);
+}
+
+/** Total outage time for outages that started on `date` (Kyiv); ongoing ones count up to `now`. */
+function dayTotalMs(outages: Outage[], date: string, now: number): number {
+  return outages.reduce((sum, o) => (kyivTime(o.start).date === date ? sum + ((o.end ?? now) - o.start) : sum), 0);
 }
 
 function OutageHistory() {
@@ -175,15 +180,19 @@ function OutageHistory() {
         {outageDays.map(({ date, outages: dayOutages }, dayIndex) => {
           return (
             <div class={`history-day${dayIndex === 0 ? ' first' : ''}`} key={date}>
-              <div class="history-day-title"><b>{dayLabel(date, today)}</b></div>
+              <div class="history-day-title">
+                <b>{dayLabel(date, today)}</b>{' '}
+                <span class="range-duration">
+                  ({shortDuration(dayTotalMs(outages, date, now))})
+                </span>
+              </div>
               {dayOutages.map((o, outageIndex) => {
                 const s = kyivTime(o.start);
                 const e = o.end ? kyivTime(o.end) : null;
                 return (
                   <div class={`row history-day-outage${outageIndex === 0 ? ' first' : ''}`} key={o.start}>
                     <div class="m">
-                      {`${formatHM(s.minutes)} – ${e ? formatHM(e.minutes) : 'триває'} `}
-                      <span class="range-duration">({formatCompactHours(((o.end ?? now) - o.start) / 60000)})</span>
+                      {`${formatHM(s.minutes)} – ${e ? formatHM(e.minutes) : 'триває'}`}
                     </div>
                     <span class="badge red">{shortDuration((o.end ?? now) - o.start)}</span>
                   </div>
