@@ -445,7 +445,7 @@ export function Admin() {
             <option value="all">Усім підписникам</option><option value="part">Частина району</option><option value="group">Група графіка</option>
           </select>
         </label>
-        {targetKind === 'part' && <label class="admin-field">Частина<select value={part} onChange={(e) => { setPart((e.currentTarget as HTMLSelectElement).value); setPreviewCount(null); setIdempotencyKey(''); }}><option value="0">Райдужний 0</option><option value="1">Райдужний 1</option></select></label>}
+        {targetKind === 'part' && <label class="admin-field">Частина<select value={part} onChange={(e) => { setPart((e.currentTarget as HTMLSelectElement).value); setPreviewCount(null); setIdempotencyKey(''); }}><option value="0">Райдужний 0</option><option value="1">Райдужний 1</option><option value="2">Райдужний 2</option></select></label>}
         {targetKind === 'group' && <label class="admin-field">Група графіка<select value={group} onChange={(e) => { setGroup((e.currentTarget as HTMLSelectElement).value); setPreviewCount(null); setIdempotencyKey(''); }}>{GROUPS.map((value) => <option value={value} key={value}>{value}</option>)}</select></label>}
         <label class="admin-field">Заголовок<input maxLength={120} value={title} onInput={(e) => { setTitle((e.currentTarget as HTMLInputElement).value); setPreviewCount(null); setIdempotencyKey(''); }} /></label>
         <label class="admin-field">Текст повідомлення<textarea rows={4} value={body} onInput={(e) => { setBody((e.currentTarget as HTMLTextAreaElement).value); setPreviewCount(null); setIdempotencyKey(''); }} /></label>
