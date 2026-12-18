@@ -63,7 +63,7 @@ export function Home() {
   return (
     <>
       <StatusCard snapshot={snap} now={now} />
-      <NextOutageCard next={next} now={now} group={snap.scope.group} />
+      <NextOutageCard next={next} now={now} group={snap.scope.group} schedule={group} />
       <section class="card">
         <div class="day-title">{`Сьогодні, ${formatDateUk(t.date)}`}</div>
         {ranges === null ? (

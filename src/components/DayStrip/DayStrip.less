@@ -42,15 +42,22 @@
     position: relative;
     height: 14px;
     line-height: 14px;
-    margin-top: 6px;
+    margin-top: 2px;
     font-size: 11px;
     font-weight: 600;
 
     span {
       position: absolute;
       top: 0;
-      text-align: center;
       white-space: nowrap;
+      &.align-start { transform: none; }
+      &.align-end { transform: translateX(-100%); }
+
+      sup {
+        font-size: 0.7em;
+        line-height: 0;
+        vertical-align: super;
+      }
     }
   }
 }
