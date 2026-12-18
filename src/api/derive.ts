@@ -36,7 +36,8 @@ export function nextOutage(
   group: GroupSchedule | undefined,
   nowMs: number,
   exp: ExpectedState,
-  lightOn: boolean | null = null
+  lightOn: boolean | null = null,
+  offSince: number | null = null
 ): NextOutage {
   // Keep the active scheduled interval visible even when the actual power has not
   // gone out yet, so the card describes the interval that currently covers now.
@@ -44,7 +45,8 @@ export function nextOutage(
   if (lightOn === false && exp.kind === 'on') {
     // light is still off after the scheduled end: keep showing that outage until it comes back
     const done = lastOutageToday(group, nowMs);
-    if (done) return { kind: 'ongoing', ...done, overdue: true, lightOn };
+    // an outage that began after that interval ended is unrelated to it
+    if (done && (offSince === null || offSince < done.end)) return { kind: 'ongoing', ...done, overdue: true, lightOn };
   }
   if (exp.kind === 'unknown') return { kind: 'unknown' };
   const start = nextOutageStart(group, nowMs);

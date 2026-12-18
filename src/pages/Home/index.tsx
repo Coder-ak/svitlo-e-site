@@ -48,7 +48,9 @@ export function Home() {
 
   const group = groupSchedule(snap);
   const exp = expectedState(group, now);
-  const next = nextOutage(group, now, exp, hasActual(snap) ? snap.actual!.light : null);
+  const actual = hasActual(snap) ? snap.actual : null;
+  const changedAt = actual ? Date.parse(actual.changedAt) : NaN;
+  const next = nextOutage(group, now, exp, actual ? actual.light : null, Number.isNaN(changedAt) ? null : changedAt);
   const t = kyivTime(now);
   const ranges = dayRanges(group, t.date);
   const prev = snap.schedule.previous?.groups ?? null;
