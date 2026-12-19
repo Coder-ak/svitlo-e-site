@@ -1,5 +1,5 @@
 import { signal, computed } from '@preact/signals';
-import { apiUrl, ApiError } from './client';
+import { apiUrl, ApiError, getJson } from './client';
 import { cacheGet, cacheSet } from './cache';
 import { isValidSnapshot } from './schedule';
 import { isScopeReady } from './types';
@@ -183,6 +183,19 @@ const refreshPriority: Record<RefreshReason, number> = {
   pull: 5,
 };
 
+/** Admin-set custom message (raw HTML) shown on the home page; null when unset. */
+export const siteMessage = signal<string | null>(null);
+
+async function loadSiteMessage(): Promise<void> {
+  try {
+    const r = await getJson<{ html?: string | null }>('/site-message');
+    const html = typeof r.html === 'string' && r.html.trim() ? r.html : null;
+    if (html !== siteMessage.peek()) siteMessage.value = html;
+  } catch {
+    /* keep the last known message */
+  }
+}
+
 export function refresh(reason: RefreshReason): Promise<void> {
   if (inflight) {
     if (!queuedRefresh || refreshPriority[reason] > refreshPriority[queuedRefresh]) queuedRefresh = reason;
@@ -200,6 +213,7 @@ export function refresh(reason: RefreshReason): Promise<void> {
 }
 
 async function doRefresh(reason: RefreshReason): Promise<void> {
+  if (reason !== 'stream') void loadSiteMessage();
   if (!isScopeReady(scope.peek())) return;
   // scope changes (made in Settings) never flash the full-page cover
   const quiet = reason === 'stream' || reason === 'poll' || reason === 'resume' || reason === 'retry' || reason === 'scope' || reason === 'pull';

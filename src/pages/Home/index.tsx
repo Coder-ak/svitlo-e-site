@@ -1,11 +1,12 @@
 import { useEffect } from 'preact/hooks';
-import { state, refresh, scope } from '../../api/store';
+import { state, refresh, scope, siteMessage } from '../../api/store';
 import { isScopeReady } from '../../api/types';
 import { ChooseGroup } from '../../components/Shell/ChooseGroup';
 import { addDays, expectedState, dayRanges, diffGroupDay, hasChanges, kyivTime } from '../../api/schedule';
 import { groupSchedule, hasActual, nextOutage, updatedLabel } from '../../api/derive';
 import { useNow } from '../../hooks/useNow';
 import { StatusCard } from '../../components/Cards/StatusCard';
+import { MessageCard } from '../../components/Cards/MessageCard';
 import { NextOutageCard } from '../../components/Cards/NextOutageCard';
 import { DayStrip } from '../../components/DayStrip/DayStrip';
 import { Legend } from '../../components/DayStrip/Legend';
@@ -86,6 +87,7 @@ export function Home() {
         )}
         {updated && <div class="sm updated">{updated}</div>}
       </section>
+      {siteMessage.value && <MessageCard html={siteMessage.value} />}
       <InstallHint />
     </>
   );

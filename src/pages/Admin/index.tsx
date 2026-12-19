@@ -332,6 +332,10 @@ export function Admin() {
   const [messageStatus, setMessageStatus] = useState<MessageStatus | null>(null);
   const [messageId, setMessageId] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState('');
+  const [siteHtml, setSiteHtml] = useState('');
+  const [siteBusy, setSiteBusy] = useState(false);
+  const [siteError, setSiteError] = useState('');
+  const [siteNotice, setSiteNotice] = useState('');
 
   const saveToken = (next: string) => {
     try { sessionStorage.setItem(TOKEN_KEY, next); } catch { /* session storage may be disabled */ }
@@ -352,6 +356,25 @@ export function Admin() {
       if (/401|403|unauthor/i.test(message)) logout();
     } finally { setStatsBusy(false); }
   }, [token, logout]);
+
+  useEffect(() => {
+    if (!token) return;
+    void request<{ html?: string | null }>('/site-message').then((r) => setSiteHtml(r?.html ?? ''), () => { /* ignore */ });
+  }, [token]);
+  const saveSiteMessage = async (clear: boolean) => {
+    setSiteBusy(true); setSiteError(''); setSiteNotice('');
+    try {
+      if (clear || !siteHtml.trim()) {
+        await request('/admin/site-message', { method: 'DELETE' }, token);
+        setSiteHtml('');
+        setSiteNotice('Повідомлення прибрано з сайту.');
+      } else {
+        await request('/admin/site-message', { method: 'PUT', body: JSON.stringify({ html: siteHtml }) }, token);
+        setSiteNotice('Повідомлення збережено.');
+      }
+    } catch (e) { setSiteError(e instanceof Error ? e.message : 'Не вдалося зберегти повідомлення.'); }
+    finally { setSiteBusy(false); }
+  };
 
   useEffect(() => { document.title = 'Адміністрування · Світло є, чи нема?'; }, []);
   useEffect(() => { if (token) void loadStats(); }, [loadStats, token]);
@@ -455,6 +478,18 @@ export function Admin() {
         <button type="button" class="btn-secondary" disabled={busy || !title.trim() || !body.trim() || payloadTooLarge} onClick={() => void preview()}>{busy && previewCount === null ? 'Перевіряється…' : 'Порахувати отримувачів'}</button>
         {previewCount !== null && <div class="admin-preview" role="status"><b>Буде надіслано: {previewCount}</b><p>{title}</p><p>{body}</p><button type="button" class="btn-primary" disabled={busy || previewCount === 0} onClick={() => void send()}>{busy ? 'Надсилається…' : 'Підтвердити надсилання'}</button></div>}
         {messageStatus && <div class="admin-result" role="status"><b>Стан: {messageStatus.status ?? 'queued'}</b><div>Отримувачів: {messageStatus.total ?? messageStatus.recipientCount ?? '—'}</div><div>Прийнято сервісом: {messageStatus.accepted ?? '—'}</div><div>Помилки: {messageStatus.failed ?? '—'}</div><div>Недійсні підписки: {messageStatus.expired ?? '—'}</div><div>У черзі: {messageStatus.pending ?? '—'}</div></div>}
+      </section>
+      <section class="card admin-card admin-composer">
+        <h2>Повідомлення на головній сторінці</h2>
+        <label class="admin-field">HTML-текст<textarea rows={6} value={siteHtml} onInput={(e) => { setSiteHtml((e.currentTarget as HTMLTextAreaElement).value); setSiteNotice(''); }} /></label>
+        <p class="admin-help">Підтримуються HTML-теги. Порожнє значення прибирає повідомлення.</p>
+        {siteHtml.trim() && <div class="admin-preview"><b>Попередній перегляд</b><div class="message-card" dangerouslySetInnerHTML={{ __html: siteHtml }} /></div>}
+        {siteError && <p class="admin-alert" role="alert">{siteError}</p>}
+        {siteNotice && <p class="admin-notice" role="status">{siteNotice}</p>}
+        <div class="admin-actions">
+          <button type="button" class="btn-primary" disabled={siteBusy} onClick={() => void saveSiteMessage(false)}>{siteBusy ? 'Зберігається…' : 'Зберегти'}</button>
+          <button type="button" class="btn-secondary" disabled={siteBusy} onClick={() => void saveSiteMessage(true)}>Прибрати</button>
+        </div>
       </section>
       <p class="admin-footer">Доступні статистика та негайне надсилання. Перегляд окремих пристроїв і заплановані повідомлення наразі не підтримуються API.</p>
     </main>
