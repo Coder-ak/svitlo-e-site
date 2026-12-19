@@ -251,13 +251,12 @@ function NotificationHistory() {
   return (
     <>
       <section class="card notification-history-head">
-        <div>
-          <div class="h-total">Отримані сповіщення</div>
-          <div class="m h-sub">Тут зберігаються сповіщення за останні 24 години.</div>
-        </div>
+        <div class="h-total">Отримані сповіщення</div>
         {notifications.length > 0 && (
-          <button type="button" class="text-button" onClick={() => void clear()}>
-            Очистити
+          <button type="button" class="text-button" aria-label="Очистити всі сповіщення" title="Очистити всі сповіщення" onClick={() => void clear()}>
+            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="currentColor">
+              <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+            </svg>
           </button>
         )}
       </section>
