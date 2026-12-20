@@ -23,8 +23,10 @@ export function TabBar({ lightOn }: { lightOn: boolean }) {
   const { path } = useLocation();
   // During direct loads/hydration the router context may briefly report its fallback path.
   const currentPath = typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : path;
+  const activeIndex = TABS.findIndex((t) => (t.path === '/' ? currentPath === '/' : currentPath.startsWith(t.path)));
   return (
-    <nav class="tab-bar" aria-label="Розділи">
+    <nav class="tab-bar" aria-label="Розділи" style={{ '--tabs': TABS.length, '--i': Math.max(activeIndex, 0) }}>
+      <span class="tab-indicator" aria-hidden="true" style={{ opacity: activeIndex < 0 ? 0 : 1 }} />
       {TABS.map((t) => {
         const active = t.path === '/' ? currentPath === '/' : currentPath.startsWith(t.path);
         const key = t.path.slice(1) as keyof typeof icons;
