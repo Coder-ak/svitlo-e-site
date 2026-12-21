@@ -14,7 +14,7 @@ interface Label {
 function labelPositions(ranges: Range[]): Label[] {
   return ranges.flatMap(([start, end]) => {
     const labels: Label[] = [{ minutes: start, position: (start / 1440) * 100, align: 'start' }];
-    if (end - start > 120) labels.push({ minutes: end, position: (end / 1440) * 100, align: 'end' });
+    if (end - start > 150) labels.push({ minutes: end, position: (end / 1440) * 100, align: 'end' });
     return labels;
   });
 }
