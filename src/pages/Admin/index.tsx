@@ -161,7 +161,7 @@ function flattenStatRows(value: Record<string, unknown>, parent = ''): [string, 
   return result;
 }
 
-function StatRows({ title, value }: { title: string; value: unknown }) {
+function StatRows({ title, value, showTotal = false }: { title: string; value: unknown; showTotal?: boolean }) {
   const entries = rows(value);
   if (!entries.length) return null;
   const hasPairedCounts = entries.some(([, count]) => count.startsWith('on/off '));
@@ -184,6 +184,12 @@ function StatRows({ title, value }: { title: string; value: unknown }) {
             </div>
           );
         })}
+        {showTotal && (
+          <div class="admin-stat-row">
+            <span>Всього</span>
+            <b>{entries.reduce((sum, [, count]) => sum + Number(count), 0)}</b>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -430,7 +436,6 @@ export function Admin() {
 
   const active = typeof stats?.active === 'object' && stats.active !== null ? stats.active as Record<string, unknown> : null;
   const activeTotal = Number(stats?.totalActive ?? stats?.activeTotal ?? active?.total ?? stats?.active ?? stats?.total ?? 0);
-  const byArea = stats?.byArea ?? stats?.areaCounts ?? active?.byArea ?? stats?.area ?? stats?.areas;
   const byPart = stats?.byPart ?? stats?.partCounts ?? active?.byPart ?? stats?.part ?? stats?.parts;
   const byGroup = stats?.byGroup ?? stats?.groupCounts ?? active?.byGroup ?? stats?.group ?? stats?.groups;
   const byPlatform = stats?.byPlatform;
@@ -454,8 +459,7 @@ export function Admin() {
       </section>
       {statsError && <section class="card admin-alert" role="alert">{statsError}<button type="button" onClick={() => void loadStats()}>Спробувати ще</button></section>}
       <div class="admin-actions"><button type="button" class="btn-secondary" disabled={statsBusy} onClick={() => void loadStats()}>{statsBusy ? 'Оновлюється…' : 'Оновити статистику'}</button></div>
-      <StatRows title="За районом" value={byArea} />
-      <StatRows title="За частиною" value={byPart} />
+      <StatRows title="За частиною" value={byPart} showTotal />
       <StatRows title="За групою" value={byGroup} />
       <StatRows title="За платформою" value={byPlatform} />
       <StatRows title="Параметри сповіщень" value={preferenceStats} />

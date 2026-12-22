@@ -113,7 +113,7 @@ export const DEFAULT_REMINDER_LEAD = 10;
  */
 export const RADUZHNYI_PARTS = [
   { v: '0', title: 'Райдужний 0', desc: 'Будинки 1–11', live: true, enabled: true },
-  { v: '1', title: 'Райдужний 1', desc: 'Будинки 12–19', live: true, enabled: true },
+  { v: '1', title: 'Райдужний 1', desc: 'Будинки 12–19 та Гранітна', live: true, enabled: true },
   { v: '2', title: 'Райдужний 2', desc: 'Будинки 20–24', live: true, enabled: true },
 ] as const;
 
